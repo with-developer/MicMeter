@@ -28,6 +28,9 @@ struct InputDevice {
     let id: AudioDeviceID
     let uid: String
     let name: String
+    /// Bluetooth (classic or LE). Opening such a mic switches headphones like AirPods
+    /// to a low-quality call mode for every app, so it is never opened unasked.
+    let isBluetooth: Bool
 
     static func all() -> [InputDevice] {
         var addr = address(kAudioHardwarePropertyDevices)
@@ -44,13 +47,37 @@ struct InputDevice {
                 let uid = stringProperty(id, kAudioDevicePropertyDeviceUID),
                 let name = stringProperty(id, kAudioObjectPropertyName)
             else { return nil }
-            return InputDevice(id: id, uid: uid, name: name)
+            var transportAddr = address(kAudioDevicePropertyTransportType)
+            var transport: UInt32 = 0
+            var transportSize = UInt32(MemoryLayout<UInt32>.size)
+            let isBluetooth =
+                AudioObjectGetPropertyData(id, &transportAddr, 0, nil, &transportSize, &transport) == noErr
+                && (transport == kAudioDeviceTransportTypeBluetooth
+                    || transport == kAudioDeviceTransportTypeBluetoothLE)
+            return InputDevice(id: id, uid: uid, name: name, isBluetooth: isBluetooth)
         }
     }
 
     /// Calls handler on the main queue whenever a device is connected or removed.
     static func onListChange(_ handler: @escaping () -> Void) {
         var addr = address(kAudioHardwarePropertyDevices)
+        AudioObjectAddPropertyListenerBlock(systemObject, &addr, .main) { _, _ in handler() }
+    }
+
+    /// The system default input device, if there is one.
+    static func defaultInputID() -> AudioDeviceID? {
+        var addr = address(kAudioHardwarePropertyDefaultInputDevice)
+        var id = AudioDeviceID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        guard AudioObjectGetPropertyData(systemObject, &addr, 0, nil, &size, &id) == noErr,
+            id != kAudioObjectUnknown
+        else { return nil }
+        return id
+    }
+
+    /// Calls handler on the main queue whenever the system default input changes.
+    static func onDefaultInputChange(_ handler: @escaping () -> Void) {
+        var addr = address(kAudioHardwarePropertyDefaultInputDevice)
         AudioObjectAddPropertyListenerBlock(systemObject, &addr, .main) { _, _ in handler() }
     }
 }

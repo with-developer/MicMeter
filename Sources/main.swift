@@ -3,7 +3,6 @@ import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private static let savedDeviceKey = "inputDeviceUID"
-    private static let preferredDeviceUID = "BlackHole2ch_UID"
     /// How fast the gauge falls, in dB per second.
     private static let decayPerSecond: Float = 23.5
     private static let holdSeconds: CFTimeInterval = 1
@@ -34,6 +33,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         InputDevice.onListChange { [weak self] in
             MainActor.assumeIsolated { self?.devicesChanged() }
         }
+        InputDevice.onDefaultInputChange { [weak self] in
+            MainActor.assumeIsolated { self?.devicesChanged() }
+        }
         let timer = Timer(
             timeInterval: 1.0 / 30, target: self, selector: #selector(tick), userInfo: nil,
             repeats: true)
@@ -57,26 +59,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func devicesChanged() {
+    /// The device picked in the menu, or nil to follow the system default input.
+    private var savedUID: String? { UserDefaults.standard.string(forKey: Self.savedDeviceKey) }
+
+    /// The system default input, if it is a connected input device.
+    private func defaultDevice(in inputs: [InputDevice]) -> InputDevice? {
+        guard let id = InputDevice.defaultInputID() else { return nil }
+        return inputs.first { $0.id == id }
+    }
+
+    /// The device to read: the one picked in the menu, otherwise the system default input.
+    /// A Bluetooth default is skipped: it is read only when picked in the menu.
+    private func wantedDevice() -> InputDevice? {
         let inputs = InputDevice.all()
-        if let device, inputs.contains(where: { $0.id == device.id && $0.uid == device.uid }) {
+        if let uid = savedUID { return inputs.first { $0.uid == uid } }
+        guard let device = defaultDevice(in: inputs), !device.isBluetooth else { return nil }
+        return device
+    }
+
+    private func devicesChanged() {
+        if let device, let wanted = wantedDevice(), wanted.id == device.id, wanted.uid == device.uid {
             return
         }
         restart()
     }
 
-    /// Restarts level reading on the chosen device (BlackHole 2ch if none was chosen).
+    /// Restarts level reading on the wanted device.
     private func restart() {
         tap.stop()
         device = nil
-        if micAllowed {
-            let wantedUID =
-                UserDefaults.standard.string(forKey: Self.savedDeviceKey) ?? Self.preferredDeviceUID
-            if let wanted = InputDevice.all().first(where: { $0.uid == wantedUID }),
-                tap.start(device: wanted.id)
-            {
-                device = wanted
-            }
+        if micAllowed, let wanted = wantedDevice(), tap.start(device: wanted.id) {
+            device = wanted
         }
 
         meter.levelDB = -.infinity
@@ -85,12 +98,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.button?.image =
             device == nil
             ? NSImage(systemSymbolName: "mic.slash", accessibilityDescription: "음량 표시 꺼짐") : nil
-        statusItem.button?.toolTip =
-            device.map { "\($0.name) 음량" }
-            ?? (micAllowed ? "입력 장치를 찾지 못했습니다" : "마이크 권한이 필요합니다")
+        statusItem.button?.toolTip = device.map { "\($0.name) 음량" } ?? idleReason()
         if logLevels {
             NSLog("MicMeter: micAllowed=%d device=%@", micAllowed ? 1 : 0, device?.name ?? "none")
         }
+    }
+
+    /// Why no device is being read, for the tooltip.
+    private func idleReason() -> String {
+        if !micAllowed { return "마이크 권한이 필요합니다" }
+        if savedUID == nil, defaultDevice(in: InputDevice.all())?.isBluetooth == true {
+            return "블루투스 마이크는 메뉴에서 직접 골라야 합니다"
+        }
+        return "입력 장치를 찾지 못했습니다"
     }
 
     // MARK: - Gauge updates
@@ -139,12 +159,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         if micAllowed {
             menu.addItem(.sectionHeader(title: "음량을 볼 입력 장치"))
-            for input in InputDevice.all() {
+            let inputs = InputDevice.all()
+            let defaultName = defaultDevice(in: inputs)?.name
+            let follow = NSMenuItem(
+                title: "시스템 기본값" + (defaultName.map { " (\($0))" } ?? ""),
+                action: #selector(followSystemDefault), keyEquivalent: "")
+            follow.target = self
+            follow.state = savedUID == nil ? .on : .off
+            menu.addItem(follow)
+            menu.addItem(.separator())
+            for input in inputs {
                 let item = NSMenuItem(
                     title: input.name, action: #selector(selectDevice(_:)), keyEquivalent: "")
                 item.target = self
                 item.representedObject = input.uid
-                item.state = input.uid == device?.uid ? .on : .off
+                item.state = input.uid == savedUID ? .on : .off
                 menu.addItem(item)
             }
         } else {
@@ -163,6 +192,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func selectDevice(_ sender: NSMenuItem) {
         guard let uid = sender.representedObject as? String else { return }
         UserDefaults.standard.set(uid, forKey: Self.savedDeviceKey)
+        restart()
+    }
+
+    @objc private func followSystemDefault() {
+        UserDefaults.standard.removeObject(forKey: Self.savedDeviceKey)
         restart()
     }
 
