@@ -24,9 +24,10 @@ final class MuteController: ObservableObject {
 
     @Published private(set) var target: Target = .none
     @Published private(set) var inputs: [InputDevice] = []
-    /// Devices other than the target that MicMeter muted and that are still muted,
-    /// such as the previous target after the device whose level is shown changed.
-    @Published private(set) var otherMuted: [InputDevice] = []
+    /// Connected devices that MicMeter muted and that are still muted, the target included.
+    /// One can differ from the target, such as the previous target after the device whose
+    /// level is shown changed, or a device muted before the app last quit without unmuting.
+    @Published private(set) var appMuted: [InputDevice] = []
     /// The shortcut the system refused to register, usually because another app uses it.
     @Published private(set) var failedHotKey: HotKey?
     /// While on, the shortcut is unregistered so the settings window can record any key,
@@ -47,29 +48,40 @@ final class MuteController: ObservableObject {
     private var appliedHotKey: HotKey??
     /// Devices MicMeter muted, by UID. They are unmuted when the app quits, so quitting never
     /// leaves a mic silent. A device the user muted some other way is not in here.
-    private var mutedByApp: Set<String> = []
+    /// Saved, so that after a crash or a forced quit the next launch still knows them.
+    private var mutedByApp = AppSettings.mutedByAppUIDs {
+        didSet { if mutedByApp != oldValue { AppSettings.mutedByAppUIDs = mutedByApp } }
+    }
     private var listeners: [AudioDeviceID: PropertyListener] = [:]
 
     init(levelDevice: @escaping (_ inputs: [InputDevice]) -> InputDevice?) {
         self.levelDevice = levelDevice
     }
 
-    var isMuted: Bool {
-        if case .ready(_, muted: true) = target { return true }
-        return false
+    /// The muted devices to show: those MicMeter muted, and the target if it is muted.
+    var mutedDevices: [InputDevice] {
+        var devices = appMuted
+        if case .ready(let device, muted: true) = target, !devices.contains(device) {
+            devices.insert(device, at: 0)
+        }
+        return devices
     }
+
+    var isMuted: Bool { !mutedDevices.isEmpty }
 
     /// Reads the devices, settings and mute states again.
     func refresh() {
         let inputs = InputDevice.all()
         let target = resolveTarget(in: inputs)
-        let otherMuted = inputs.filter {
-            mutedByApp.contains($0.uid) && $0.uid != target.device?.uid
-                && InputDevice.isMuted($0.id) == true
-        }
+        // A connected device that is not muted was unmuted elsewhere, or plugged back in
+        // unmuted: if it is muted again later, that was not MicMeter.
+        mutedByApp.subtract(
+            inputs.filter { mutedByApp.contains($0.uid) && InputDevice.isMuted($0.id) != true }
+                .map(\.uid))
+        let appMuted = inputs.filter { mutedByApp.contains($0.uid) }
         if inputs != self.inputs { self.inputs = inputs }
         if target != self.target { self.target = target }
-        if otherMuted != self.otherMuted { self.otherMuted = otherMuted }
+        if appMuted != self.appMuted { self.appMuted = appMuted }
 
         updateListeners()
         updateHotKey()
@@ -93,42 +105,47 @@ final class MuteController: ObservableObject {
 
     // MARK: - Muting
 
-    /// Mutes the target, or unmutes it if it is muted. Beeps if that is not possible.
+    /// Unmutes every device MicMeter muted, if there is one, even when it is not the target,
+    /// so the key never mutes a second mic while the first is still silent. Otherwise mutes
+    /// the target, or unmutes it if it was muted elsewhere. Beeps if that is not possible.
     func toggle() {
         refresh()
+        if !appMuted.isEmpty {
+            if !unmute(appMuted) { NSSound.beep() }
+            refresh()
+            return
+        }
         guard case .ready(let device, let muted) = target else {
             NSSound.beep()
             return
         }
-        setMuted(device, !muted)
-    }
-
-    func unmute(uid: String) {
-        guard let device = inputs.first(where: { $0.uid == uid }) else { return }
-        setMuted(device, false)
-    }
-
-    private func setMuted(_ device: InputDevice, _ muted: Bool) {
-        guard InputDevice.setMuted(device.id, muted) else {
-            NSSound.beep()
-            refresh()
-            return
-        }
-        if muted {
-            mutedByApp.insert(device.uid)
+        if InputDevice.setMuted(device.id, !muted) {
+            if !muted { mutedByApp.insert(device.uid) }
         } else {
-            mutedByApp.remove(device.uid)
+            NSSound.beep()
         }
         refresh()
     }
 
-    /// Unmutes the devices MicMeter muted, for when the app quits.
-    func unmuteWhatAppMuted() {
-        for device in InputDevice.all()
-        where mutedByApp.contains(device.uid) && InputDevice.isMuted(device.id) == true {
-            _ = InputDevice.setMuted(device.id, false)
+    /// Unmutes the devices and forgets that MicMeter muted them. False if one failed.
+    private func unmute(_ devices: [InputDevice]) -> Bool {
+        var unmutedAll = true
+        for device in devices {
+            if InputDevice.setMuted(device.id, false) {
+                mutedByApp.remove(device.uid)
+            } else {
+                unmutedAll = false
+            }
         }
-        mutedByApp.removeAll()
+        return unmutedAll
+    }
+
+    /// Unmutes the devices MicMeter muted, for when the app quits. A device that is not
+    /// connected stays recorded, to be shown and unmuted once it is back.
+    func unmuteWhatAppMuted() {
+        _ = unmute(InputDevice.all().filter {
+            mutedByApp.contains($0.uid) && InputDevice.isMuted($0.id) == true
+        })
     }
 
     /// Watches the target and the devices MicMeter muted, to follow changes made elsewhere.
@@ -139,17 +156,9 @@ final class MuteController: ObservableObject {
         listeners = listeners.filter { watched.contains($0.key) }
         for id in watched where listeners[id] == nil {
             listeners[id] = InputDevice.onMuteChange(id) { [weak self] in
-                MainActor.assumeIsolated { self?.muteChangedElsewhere(id) }
+                MainActor.assumeIsolated { self?.refresh() }
             }
         }
-    }
-
-    private func muteChangedElsewhere(_ id: AudioDeviceID) {
-        // Unmuted elsewhere: if it is muted again later, that was not MicMeter.
-        if InputDevice.isMuted(id) == false, let device = inputs.first(where: { $0.id == id }) {
-            mutedByApp.remove(device.uid)
-        }
-        refresh()
     }
 
     // MARK: - Shortcut

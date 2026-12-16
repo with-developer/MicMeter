@@ -44,11 +44,20 @@ struct SettingsView: View {
     }
 
     /// Saves the picked device's name with it, to name it while it is not connected.
+    /// Picking the not-connected entry again keeps the name saved before.
     private var muteDevice: Binding<String?> {
         Binding(
             get: { muteDeviceUID },
             set: { uid in
-                muteDeviceName = uid.flatMap { uid in mute.inputs.first { $0.uid == uid }?.name }
+                if let uid {
+                    if let name = mute.inputs.first(where: { $0.uid == uid })?.name {
+                        muteDeviceName = name
+                    } else if uid != muteDeviceUID {
+                        muteDeviceName = nil
+                    }
+                } else {
+                    muteDeviceName = nil
+                }
                 muteDeviceUID = uid
             })
     }
