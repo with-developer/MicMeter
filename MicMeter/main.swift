@@ -14,7 +14,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var micAllowed = false
     private var lastTick = CACurrentMediaTime()
     private var holdSetAt: CFTimeInterval = 0
-    private lazy var settingsWindow = SettingsWindowController { [weak self] in self?.devicesChanged() }
+    private lazy var mute = MuteController { [weak self] inputs in self?.selectedDevice(in: inputs) }
+    private lazy var settingsWindow = SettingsWindowController(mute: mute)
+    /// The settings as last seen, to tell which change a UserDefaults notification brings.
+    private var settings = AppSettings.snapshot
+    private var terminationSignals: [DispatchSourceSignal] = []
 
     // For troubleshooting: launch with `--log-levels` to log the peak level every second.
     private let logLevels = CommandLine.arguments.contains("--log-levels")
@@ -38,6 +42,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         InputDevice.onDefaultInputChange { [weak self] in
             MainActor.assumeIsolated { self?.devicesChanged() }
         }
+        // Settings are only written (by the menu or the settings window); reacting to them
+        // happens here, whichever place wrote them.
+        NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification, object: nil, queue: nil
+        ) { [weak self] _ in
+            DispatchQueue.main.async { self?.settingsChanged() }
+        }
+        mute.onChange = { [weak self] in self?.updateStatusItem() }
+        mute.refresh()
+        quitOnTerminationSignal()
         let timer = Timer(
             timeInterval: 1.0 / 30, target: self, selector: #selector(tick), userInfo: nil,
             repeats: true)
@@ -48,6 +62,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             AVCaptureDevice.requestAccess(for: .audio) { _ in
                 DispatchQueue.main.async { self.checkPermission() }
             }
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        mute.unmuteWhatAppMuted()
+    }
+
+    /// Quits normally on SIGTERM (such as `killall MicMeter`), and on Ctrl-C or a closed
+    /// terminal when run from one, so muted mics are still unmuted.
+    private func quitOnTerminationSignal() {
+        terminationSignals = [SIGTERM, SIGINT, SIGHUP].map { number in
+            signal(number, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
+            source.setEventHandler { NSApp.terminate(nil) }
+            source.resume()
+            return source
         }
     }
 
@@ -67,18 +97,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return inputs.first { $0.id == id }
     }
 
-    /// The device to read: the one picked in the menu, otherwise the system default input.
-    /// A Bluetooth default is skipped unless allowed in settings; one picked in the menu is always read.
-    private func wantedDevice() -> InputDevice? {
-        let inputs = InputDevice.all()
+    /// The device picked in the menu, otherwise the system default input.
+    private func selectedDevice(in inputs: [InputDevice]) -> InputDevice? {
         if let uid = AppSettings.inputDeviceUID { return inputs.first { $0.uid == uid } }
-        guard let device = defaultDevice(in: inputs),
-            !device.isBluetooth || AppSettings.openBluetoothDefault
-        else { return nil }
+        return defaultDevice(in: inputs)
+    }
+
+    /// The device to read: the selected device, except that a Bluetooth default is skipped
+    /// unless allowed in settings. One picked in the menu is always read.
+    private func wantedDevice() -> InputDevice? {
+        guard let device = selectedDevice(in: InputDevice.all()) else { return nil }
+        if AppSettings.inputDeviceUID == nil, device.isBluetooth, !AppSettings.openBluetoothDefault {
+            return nil
+        }
         return device
     }
 
+    private func settingsChanged() {
+        let new = AppSettings.snapshot
+        guard new != settings else { return }
+        settings = new
+        devicesChanged()
+    }
+
     private func devicesChanged() {
+        defer { mute.refresh() }
         if let device, let wanted = wantedDevice(), wanted.id == device.id, wanted.uid == device.uid {
             return
         }
@@ -95,14 +138,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         meter.levelDB = -.infinity
         meter.holdDB = -.infinity
-        meter.isHidden = device == nil
-        statusItem.button?.image =
-            device == nil
-            ? NSImage(systemSymbolName: "mic.slash", accessibilityDescription: "음량 표시 꺼짐") : nil
-        statusItem.button?.toolTip = device.map { "\($0.name) 음량" } ?? idleReason()
+        updateStatusItem()
         if logLevels {
             NSLog("MicMeter: micAllowed=%d device=%@", micAllowed ? 1 : 0, device?.name ?? "none")
         }
+    }
+
+    private static let mutedImage: NSImage? = {
+        let config = NSImage.SymbolConfiguration(pointSize: 14, weight: .regular)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [.systemRed]))
+        let image = NSImage(systemSymbolName: "mic.slash.fill", accessibilityDescription: "마이크 꺼짐")?
+            .withSymbolConfiguration(config)
+        image?.isTemplate = false
+        return image
+    }()
+
+    /// Shows the gauge, or an icon while nothing is read or while the mute target is muted.
+    /// Only the target counts: another device left muted must not make a live mic look off.
+    private func updateStatusItem() {
+        let muted = mute.isMuted
+        meter.isHidden = device == nil || muted
+        statusItem.button?.image =
+            muted
+            ? Self.mutedImage
+            : device == nil
+                ? NSImage(systemSymbolName: "mic.slash", accessibilityDescription: "음량 표시 꺼짐") : nil
+
+        var lines = [device.map { "\($0.name) 음량" } ?? idleReason()]
+        if case .ready(let target, muted: true) = mute.target { lines.append("마이크 꺼짐: \(target.name)") }
+        lines += mute.otherMuted.map { "마이크 꺼짐: \($0.name)" }
+        statusItem.button?.toolTip = lines.joined(separator: "\n")
     }
 
     /// Why no device is being read, for the tooltip.
@@ -158,8 +223,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         checkPermission()
+        mute.refresh()
         menu.removeAllItems()
 
+        addMuteItems(to: menu)
         if micAllowed {
             menu.addItem(.sectionHeader(title: "음량을 볼 입력 장치"))
             let inputs = InputDevice.all()
@@ -196,6 +263,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             withTitle: "종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 
+    private func addMuteItems(to menu: NSMenu) {
+        func note(_ text: String) {
+            let item = NSMenuItem(title: text, action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            item.indentationLevel = 1
+            menu.addItem(item)
+        }
+
+        let toggle = NSMenuItem(title: "마이크 끄기", action: nil, keyEquivalent: "")
+        if let key = AppSettings.muteHotKey, mute.failedHotKey == nil {
+            toggle.keyEquivalent = key.menuKeyEquivalent
+            toggle.keyEquivalentModifierMask = key.modifiers
+        }
+        menu.addItem(toggle)
+        switch mute.target {
+        case .ready(let device, let muted):
+            toggle.title = (muted ? "마이크 켜기" : "마이크 끄기") + " (\(device.name))"
+            toggle.action = #selector(toggleMute)
+            toggle.target = self
+        case .unsupported(let device):
+            toggle.title += " (\(device.name))"
+            note("이 장치는 음소거를 지원하지 않음")
+        case .missing(let name):
+            if let name { toggle.title += " (\(name))" }
+            note("음소거할 장치가 연결되어 있지 않음")
+        case .none:
+            note("음소거할 장치를 찾지 못함")
+        }
+        for device in mute.otherMuted {
+            let item = NSMenuItem(
+                title: "마이크 켜기 (\(device.name))", action: #selector(unmuteOther(_:)),
+                keyEquivalent: "")
+            item.target = self
+            item.representedObject = device.uid
+            menu.addItem(item)
+        }
+        if let failed = mute.failedHotKey {
+            note("다른 앱이 이미 쓰는 단축키(\(failed.displayString))라 등록하지 못함")
+        }
+        menu.addItem(.separator())
+    }
+
     /// Never shown for a menu bar app, but gives the settings window the usual ⌘, ⌘W and ⌘Q.
     private func makeMainMenu() -> NSMenu {
         let appMenu = NSMenu()
@@ -221,12 +330,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func selectDevice(_ sender: NSMenuItem) {
         guard let uid = sender.representedObject as? String else { return }
         AppSettings.inputDeviceUID = uid
-        restart()
     }
 
     @objc private func followSystemDefault() {
         AppSettings.inputDeviceUID = nil
-        restart()
+    }
+
+    @objc private func toggleMute() {
+        mute.toggle()
+    }
+
+    @objc private func unmuteOther(_ sender: NSMenuItem) {
+        guard let uid = sender.representedObject as? String else { return }
+        mute.unmute(uid: uid)
     }
 
     @objc private func openSettings() {

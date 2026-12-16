@@ -24,7 +24,7 @@ private func stringProperty(_ object: AudioObjectID, _ selector: AudioObjectProp
 }
 
 /// An audio device that can capture sound (has input channels).
-struct InputDevice {
+struct InputDevice: Equatable {
     let id: AudioDeviceID
     let uid: String
     let name: String
@@ -81,6 +81,61 @@ struct InputDevice {
         AudioObjectAddPropertyListenerBlock(systemObject, &addr, .main) { _, _ in handler() }
     }
 }
+
+// MARK: - Input mute
+
+extension InputDevice {
+    private static var muteAddress: AudioObjectPropertyAddress {
+        address(kAudioDevicePropertyMute, kAudioObjectPropertyScopeInput)
+    }
+
+    /// The input mute of a device: nil if the device has no input mute that can be changed.
+    static func isMuted(_ id: AudioDeviceID) -> Bool? {
+        var addr = muteAddress
+        var settable: DarwinBoolean = false
+        guard AudioObjectHasProperty(id, &addr),
+            AudioObjectIsPropertySettable(id, &addr, &settable) == noErr, settable.boolValue
+        else { return nil }
+        var value: UInt32 = 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        guard AudioObjectGetPropertyData(id, &addr, 0, nil, &size, &value) == noErr else { return nil }
+        return value != 0
+    }
+
+    /// Turns the input mute of a device on or off. Returns false if the device refused.
+    static func setMuted(_ id: AudioDeviceID, _ muted: Bool) -> Bool {
+        var addr = muteAddress
+        var value: UInt32 = muted ? 1 : 0
+        return AudioObjectSetPropertyData(
+            id, &addr, 0, nil, UInt32(MemoryLayout<UInt32>.size), &value) == noErr
+    }
+
+    /// Calls handler on the main queue whenever the input mute of a device changes,
+    /// until the returned listener is released.
+    static func onMuteChange(_ id: AudioDeviceID, _ handler: @escaping () -> Void) -> PropertyListener? {
+        PropertyListener(object: id, address: muteAddress, handler: handler)
+    }
+}
+
+/// A property listener that is removed when this object is released.
+final class PropertyListener {
+    private let object: AudioObjectID
+    private var addr: AudioObjectPropertyAddress
+    private let block: AudioObjectPropertyListenerBlock
+
+    init?(object: AudioObjectID, address: AudioObjectPropertyAddress, handler: @escaping () -> Void) {
+        self.object = object
+        self.addr = address
+        self.block = { _, _ in handler() }
+        guard AudioObjectAddPropertyListenerBlock(object, &addr, .main, block) == noErr else { return nil }
+    }
+
+    deinit {
+        AudioObjectRemovePropertyListenerBlock(object, &addr, .main, block)
+    }
+}
+
+// MARK: - Level reading
 
 /// Continuously reads one input device and reports the largest sample magnitude.
 final class LevelTap {
