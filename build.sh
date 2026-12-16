@@ -1,16 +1,14 @@
 #!/bin/bash
-# Builds build/MicMeter.app.
+# Builds a Release copy of the app at build/MicMeter.app.
 # To sign with a certificate: CODESIGN_IDENTITY="Apple Development: ..." ./build.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP="build/MicMeter.app"
-rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS"
+xcodebuild -project MicMeter.xcodeproj -scheme MicMeter -configuration Release \
+	-destination "generic/platform=macOS" -derivedDataPath build/DerivedData \
+	CODE_SIGN_IDENTITY="${CODESIGN_IDENTITY:--}" \
+	build -quiet
 
-swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos14.0" \
-	Sources/*.swift -o "$APP/Contents/MacOS/MicMeter"
-cp Info.plist "$APP/Contents/Info.plist"
-codesign --force --sign "${CODESIGN_IDENTITY:--}" "$APP"
-
-echo "built $APP"
+rm -rf build/MicMeter.app
+cp -R build/DerivedData/Build/Products/Release/MicMeter.app build/MicMeter.app
+echo "built build/MicMeter.app"
