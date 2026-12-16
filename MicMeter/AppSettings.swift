@@ -1,7 +1,7 @@
 import Foundation
 
 /// Values the app keeps in UserDefaults. Every key lives here.
-enum Settings {
+enum AppSettings {
     enum Key {
         static let inputDeviceUID = "inputDeviceUID"
         static let openBluetoothDefault = "openBluetoothDefault"

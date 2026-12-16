@@ -71,9 +71,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// A Bluetooth default is skipped unless allowed in settings; one picked in the menu is always read.
     private func wantedDevice() -> InputDevice? {
         let inputs = InputDevice.all()
-        if let uid = Settings.inputDeviceUID { return inputs.first { $0.uid == uid } }
+        if let uid = AppSettings.inputDeviceUID { return inputs.first { $0.uid == uid } }
         guard let device = defaultDevice(in: inputs),
-            !device.isBluetooth || Settings.openBluetoothDefault
+            !device.isBluetooth || AppSettings.openBluetoothDefault
         else { return nil }
         return device
     }
@@ -108,7 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Why no device is being read, for the tooltip.
     private func idleReason() -> String {
         if !micAllowed { return "마이크 권한이 필요합니다" }
-        if Settings.inputDeviceUID == nil, !Settings.openBluetoothDefault,
+        if AppSettings.inputDeviceUID == nil, !AppSettings.openBluetoothDefault,
             defaultDevice(in: InputDevice.all())?.isBluetooth == true
         {
             return "블루투스 마이크는 메뉴에서 직접 고르거나 설정에서 허용해야 합니다"
@@ -168,7 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 title: "시스템 기본값" + (defaultName.map { " (\($0))" } ?? ""),
                 action: #selector(followSystemDefault), keyEquivalent: "")
             follow.target = self
-            follow.state = Settings.inputDeviceUID == nil ? .on : .off
+            follow.state = AppSettings.inputDeviceUID == nil ? .on : .off
             menu.addItem(follow)
             menu.addItem(.separator())
             for input in inputs {
@@ -176,7 +176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     title: input.name, action: #selector(selectDevice(_:)), keyEquivalent: "")
                 item.target = self
                 item.representedObject = input.uid
-                item.state = input.uid == Settings.inputDeviceUID ? .on : .off
+                item.state = input.uid == AppSettings.inputDeviceUID ? .on : .off
                 menu.addItem(item)
             }
         } else {
@@ -220,12 +220,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func selectDevice(_ sender: NSMenuItem) {
         guard let uid = sender.representedObject as? String else { return }
-        Settings.inputDeviceUID = uid
+        AppSettings.inputDeviceUID = uid
         restart()
     }
 
     @objc private func followSystemDefault() {
-        Settings.inputDeviceUID = nil
+        AppSettings.inputDeviceUID = nil
         restart()
     }
 
