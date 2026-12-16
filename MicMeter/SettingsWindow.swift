@@ -32,7 +32,7 @@ final class LoginItem: ObservableObject {
 
 struct SettingsView: View {
     @ObservedObject var loginItem: LoginItem
-    @AppStorage(Settings.Key.openBluetoothDefault) private var openBluetoothDefault = false
+    @AppStorage(AppSettings.Key.openBluetoothDefault) private var openBluetoothDefault = false
     /// Called after the Bluetooth setting changes, to pick the device to read again.
     let onBluetoothChange: () -> Void
 
