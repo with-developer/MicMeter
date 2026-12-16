@@ -1,8 +1,8 @@
 import AVFoundation
 import AppKit
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private static let savedDeviceKey = "inputDeviceUID"
     /// How fast the gauge falls, in dB per second.
     private static let decayPerSecond: Float = 23.5
     private static let holdSeconds: CFTimeInterval = 1
@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var micAllowed = false
     private var lastTick = CACurrentMediaTime()
     private var holdSetAt: CFTimeInterval = 0
+    private lazy var settingsWindow = SettingsWindowController { [weak self] in self?.devicesChanged() }
 
     // For troubleshooting: launch with `--log-levels` to log the peak level every second.
     private let logLevels = CommandLine.arguments.contains("--log-levels")
@@ -29,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
+        NSApp.mainMenu = makeMainMenu()
 
         InputDevice.onListChange { [weak self] in
             MainActor.assumeIsolated { self?.devicesChanged() }
@@ -59,9 +61,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// The device picked in the menu, or nil to follow the system default input.
-    private var savedUID: String? { UserDefaults.standard.string(forKey: Self.savedDeviceKey) }
-
     /// The system default input, if it is a connected input device.
     private func defaultDevice(in inputs: [InputDevice]) -> InputDevice? {
         guard let id = InputDevice.defaultInputID() else { return nil }
@@ -69,11 +68,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// The device to read: the one picked in the menu, otherwise the system default input.
-    /// A Bluetooth default is skipped: it is read only when picked in the menu.
+    /// A Bluetooth default is skipped unless allowed in settings; one picked in the menu is always read.
     private func wantedDevice() -> InputDevice? {
         let inputs = InputDevice.all()
-        if let uid = savedUID { return inputs.first { $0.uid == uid } }
-        guard let device = defaultDevice(in: inputs), !device.isBluetooth else { return nil }
+        if let uid = Settings.inputDeviceUID { return inputs.first { $0.uid == uid } }
+        guard let device = defaultDevice(in: inputs),
+            !device.isBluetooth || Settings.openBluetoothDefault
+        else { return nil }
         return device
     }
 
@@ -107,8 +108,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Why no device is being read, for the tooltip.
     private func idleReason() -> String {
         if !micAllowed { return "마이크 권한이 필요합니다" }
-        if savedUID == nil, defaultDevice(in: InputDevice.all())?.isBluetooth == true {
-            return "블루투스 마이크는 메뉴에서 직접 골라야 합니다"
+        if Settings.inputDeviceUID == nil, !Settings.openBluetoothDefault,
+            defaultDevice(in: InputDevice.all())?.isBluetooth == true
+        {
+            return "블루투스 마이크는 메뉴에서 직접 고르거나 설정에서 허용해야 합니다"
         }
         return "입력 장치를 찾지 못했습니다"
     }
@@ -165,7 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 title: "시스템 기본값" + (defaultName.map { " (\($0))" } ?? ""),
                 action: #selector(followSystemDefault), keyEquivalent: "")
             follow.target = self
-            follow.state = savedUID == nil ? .on : .off
+            follow.state = Settings.inputDeviceUID == nil ? .on : .off
             menu.addItem(follow)
             menu.addItem(.separator())
             for input in inputs {
@@ -173,7 +176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     title: input.name, action: #selector(selectDevice(_:)), keyEquivalent: "")
                 item.target = self
                 item.representedObject = input.uid
-                item.state = input.uid == savedUID ? .on : .off
+                item.state = input.uid == Settings.inputDeviceUID ? .on : .off
                 menu.addItem(item)
             }
         } else {
@@ -185,19 +188,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         menu.addItem(.separator())
+        let settings = NSMenuItem(
+            title: "설정…", action: #selector(openSettings), keyEquivalent: ",")
+        settings.target = self
+        menu.addItem(settings)
         menu.addItem(
             withTitle: "종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 
+    /// Never shown for a menu bar app, but gives the settings window the usual ⌘, ⌘W and ⌘Q.
+    private func makeMainMenu() -> NSMenu {
+        let appMenu = NSMenu()
+        let settings = NSMenuItem(
+            title: "설정…", action: #selector(openSettings), keyEquivalent: ",")
+        settings.target = self
+        appMenu.addItem(settings)
+        appMenu.addItem(
+            withTitle: "종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let fileMenu = NSMenu(title: "파일")
+        fileMenu.addItem(
+            withTitle: "닫기", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+
+        let mainMenu = NSMenu()
+        for submenu in [appMenu, fileMenu] {
+            let item = NSMenuItem()
+            item.submenu = submenu
+            mainMenu.addItem(item)
+        }
+        return mainMenu
+    }
+
     @objc private func selectDevice(_ sender: NSMenuItem) {
         guard let uid = sender.representedObject as? String else { return }
-        UserDefaults.standard.set(uid, forKey: Self.savedDeviceKey)
+        Settings.inputDeviceUID = uid
         restart()
     }
 
     @objc private func followSystemDefault() {
-        UserDefaults.standard.removeObject(forKey: Self.savedDeviceKey)
+        Settings.inputDeviceUID = nil
         restart()
+    }
+
+    @objc private func openSettings() {
+        settingsWindow.show()
     }
 
     @objc private func openMicrophoneSettings() {
@@ -207,8 +240,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 }
 
-let app = NSApplication.shared
-let delegate = AppDelegate()
-app.delegate = delegate
-app.setActivationPolicy(.accessory)
-app.run()
+// Top-level code runs on the main thread, but Swift 5 mode does not treat it as main-actor isolated.
+MainActor.assumeIsolated {
+    let app = NSApplication.shared
+    let delegate = AppDelegate()
+    app.delegate = delegate
+    app.setActivationPolicy(.accessory)
+    app.run()
+}
