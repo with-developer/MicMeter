@@ -8,6 +8,7 @@ enum AppSettings {
         static let muteDeviceUID = "muteDeviceUID"
         static let muteDeviceName = "muteDeviceName"
         static let muteHotKey = "muteHotKey"
+        static let mutedByAppUIDs = "mutedByAppUIDs"
     }
 
     /// The values the app reacts to. Comparing two copies tells whether any of them changed.
@@ -58,6 +59,19 @@ enum AppSettings {
     static var muteHotKey: HotKey? {
         get { HotKey(savedValue: defaults.string(forKey: Key.muteHotKey) ?? defaultMuteHotKeyValue) }
         set { defaults.set(newValue?.savedValue ?? "", forKey: Key.muteHotKey) }
+    }
+
+    /// The devices MicMeter muted and has not unmuted yet, by UID. Kept across launches so
+    /// a crash or a forced quit does not lose them. Not a setting: the snapshot leaves it out.
+    static var mutedByAppUIDs: Set<String> {
+        get { Set(defaults.stringArray(forKey: Key.mutedByAppUIDs) ?? []) }
+        set {
+            if newValue.isEmpty {
+                defaults.removeObject(forKey: Key.mutedByAppUIDs)
+            } else {
+                defaults.set(newValue.sorted(), forKey: Key.mutedByAppUIDs)
+            }
+        }
     }
 
     private static func setOrRemove(_ value: String?, _ key: String) {

@@ -153,8 +153,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return image
     }()
 
-    /// Shows the gauge, or an icon while nothing is read or while the mute target is muted.
-    /// Only the target counts: another device left muted must not make a live mic look off.
+    /// Shows the gauge, or an icon while nothing is read or while a mic is muted: the target,
+    /// or any device MicMeter muted, so a mic left silent after the target changed is not missed.
     private func updateStatusItem() {
         let muted = mute.isMuted
         meter.isHidden = device == nil || muted
@@ -165,8 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 ? NSImage(systemSymbolName: "mic.slash", accessibilityDescription: "음량 표시 꺼짐") : nil
 
         var lines = [device.map { "\($0.name) 음량" } ?? idleReason()]
-        if case .ready(let target, muted: true) = mute.target { lines.append("마이크 꺼짐: \(target.name)") }
-        lines += mute.otherMuted.map { "마이크 꺼짐: \($0.name)" }
+        lines += mute.mutedDevices.map { "마이크 꺼짐: \($0.name)" }
         statusItem.button?.toolTip = lines.joined(separator: "\n")
     }
 
@@ -277,27 +276,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             toggle.keyEquivalentModifierMask = key.modifiers
         }
         menu.addItem(toggle)
-        switch mute.target {
-        case .ready(let device, let muted):
-            toggle.title = (muted ? "마이크 켜기" : "마이크 끄기") + " (\(device.name))"
+        // The item does what the shortcut does: unmute what MicMeter muted first.
+        if !mute.appMuted.isEmpty {
+            toggle.title = "마이크 켜기 (\(mute.appMuted.map(\.name).joined(separator: ", ")))"
             toggle.action = #selector(toggleMute)
             toggle.target = self
-        case .unsupported(let device):
-            toggle.title += " (\(device.name))"
-            note("이 장치는 음소거를 지원하지 않음")
-        case .missing(let name):
-            if let name { toggle.title += " (\(name))" }
-            note("음소거할 장치가 연결되어 있지 않음")
-        case .none:
-            note("음소거할 장치를 찾지 못함")
-        }
-        for device in mute.otherMuted {
-            let item = NSMenuItem(
-                title: "마이크 켜기 (\(device.name))", action: #selector(unmuteOther(_:)),
-                keyEquivalent: "")
-            item.target = self
-            item.representedObject = device.uid
-            menu.addItem(item)
+        } else {
+            switch mute.target {
+            case .ready(let device, let muted):
+                toggle.title = (muted ? "마이크 켜기" : "마이크 끄기") + " (\(device.name))"
+                toggle.action = #selector(toggleMute)
+                toggle.target = self
+            case .unsupported(let device):
+                toggle.title += " (\(device.name))"
+                note("이 장치는 음소거를 지원하지 않음")
+            case .missing(let name):
+                if let name { toggle.title += " (\(name))" }
+                note("음소거할 장치가 연결되어 있지 않음")
+            case .none:
+                note("음소거할 장치를 찾지 못함")
+            }
         }
         if let failed = mute.failedHotKey {
             note("다른 앱이 이미 쓰는 단축키(\(failed.displayString))라 등록하지 못함")
@@ -327,22 +325,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return mainMenu
     }
 
+    // Picking the item already picked writes no change, so it restarts here instead:
+    // that retries a device that failed to open.
     @objc private func selectDevice(_ sender: NSMenuItem) {
         guard let uid = sender.representedObject as? String else { return }
-        AppSettings.inputDeviceUID = uid
+        if AppSettings.inputDeviceUID == uid {
+            retry()
+        } else {
+            AppSettings.inputDeviceUID = uid
+        }
     }
 
     @objc private func followSystemDefault() {
-        AppSettings.inputDeviceUID = nil
+        if AppSettings.inputDeviceUID == nil {
+            retry()
+        } else {
+            AppSettings.inputDeviceUID = nil
+        }
+    }
+
+    private func retry() {
+        restart()
+        mute.refresh()
     }
 
     @objc private func toggleMute() {
         mute.toggle()
-    }
-
-    @objc private func unmuteOther(_ sender: NSMenuItem) {
-        guard let uid = sender.representedObject as? String else { return }
-        mute.unmute(uid: uid)
     }
 
     @objc private func openSettings() {
