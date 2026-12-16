@@ -89,13 +89,14 @@ struct SettingsView: View {
 
 /// Owns the one settings window. Closing it only hides it; the app keeps running.
 @MainActor
-final class SettingsWindowController {
+final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let loginItem = LoginItem()
     private let onBluetoothChange: () -> Void
     private var window: NSWindow?
 
     init(onBluetoothChange: @escaping () -> Void) {
         self.onBluetoothChange = onBluetoothChange
+        super.init()
     }
 
     func show() {
@@ -119,7 +120,14 @@ final class SettingsWindowController {
         window.title = "MicMeter 설정"
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
+        window.delegate = self
         window.center()
         return window
+    }
+
+    /// Hands activation back to the app that was in front, so ⌘Q and other keys reach it
+    /// instead of MicMeter, which `show()` made active.
+    func windowWillClose(_ notification: Notification) {
+        NSApp.hide(nil)
     }
 }
