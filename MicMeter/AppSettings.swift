@@ -5,6 +5,7 @@ enum AppSettings {
     enum Key {
         static let inputDeviceUID = "inputDeviceUID"
         static let openBluetoothDefault = "openBluetoothDefault"
+        static let gaugeFloorDB = "gaugeFloorDB"
         static let muteDeviceUID = "muteDeviceUID"
         static let muteDeviceName = "muteDeviceName"
         static let muteHotKey = "muteHotKey"
@@ -15,7 +16,8 @@ enum AppSettings {
         static let relaunchFromPID = "relaunchFromPID"
     }
 
-    /// The values the app reacts to. Comparing two copies tells whether any of them changed.
+    /// The values the app reacts to by reading the input again. Comparing two copies tells
+    /// whether any of them changed. The gauge floor is left out: it only redraws the gauge.
     struct Snapshot: Equatable {
         let inputDeviceUID: String?
         let openBluetoothDefault: Bool
@@ -42,6 +44,20 @@ enum AppSettings {
     static var openBluetoothDefault: Bool {
         get { defaults.bool(forKey: Key.openBluetoothDefault) }
         set { defaults.set(newValue, forKey: Key.openBluetoothDefault) }
+    }
+
+    /// The gauge floors offered in settings, in dBFS, lowest first.
+    static let gaugeFloorChoices = [-60, -50, -40]
+    static let defaultGaugeFloorDB = -60
+
+    /// Where the gauge starts, in dBFS; the top stays at 0 dBFS. A higher floor keeps the
+    /// steady noise of a noisy mic, such as a MacBook's built-in one, off the gauge.
+    static var gaugeFloorDB: Int {
+        get {
+            let saved = defaults.integer(forKey: Key.gaugeFloorDB)
+            return gaugeFloorChoices.contains(saved) ? saved : defaultGaugeFloorDB
+        }
+        set { defaults.set(newValue, forKey: Key.gaugeFloorDB) }
     }
 
     /// The device the mute shortcut turns off, or nil for the device whose level is shown.

@@ -43,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             meter.autoresizingMask = [.width, .height]
             button.addSubview(meter)
         }
+        meter.floorDB = Float(AppSettings.gaugeFloorDB)
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
@@ -126,6 +127,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func settingsChanged() {
+        // The floor only redraws the gauge, so it is applied apart from the snapshot,
+        // whose changes read the input again.
+        meter.floorDB = Float(AppSettings.gaugeFloorDB)
         let new = AppSettings.snapshot
         guard new != settings else { return }
         settings = new
@@ -211,7 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let decay = Self.decayPerSecond * elapsed
 
         var level = max(peakDB, meter.levelDB - decay)
-        if level < MeterView.floorDB { level = -.infinity }
+        if level < meter.floorDB { level = -.infinity }
 
         var hold = meter.holdDB
         if level >= hold {
@@ -219,7 +223,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             holdSetAt = now
         } else if now - holdSetAt > Self.holdSeconds {
             hold = max(level, hold - decay)
-            if hold < MeterView.floorDB { hold = -.infinity }
+            if hold < meter.floorDB { hold = -.infinity }
         }
 
         meter.levelDB = level

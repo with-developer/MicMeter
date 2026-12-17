@@ -1,9 +1,12 @@
 import AppKit
 
 /// Horizontal level gauge drawn in the menu bar.
-/// Scale: -60 dB to 0 dB, with green, yellow and red zones.
+/// Scale: floorDB to 0 dB, with green, yellow and red zones fixed in dB.
 final class MeterView: NSView {
-    static let floorDB: Float = -60
+    /// Where the bar starts, in dBFS. Set from settings by the app delegate.
+    var floorDB: Float = -60 {
+        didSet { if floorDB != oldValue { needsDisplay = true } }
+    }
 
     /// Green that stays visible: deep on a light menu bar, bright on a dark one.
     private static let green = NSColor(name: nil) { appearance in
@@ -40,11 +43,11 @@ final class MeterView: NSView {
         track.fill()
 
         func x(_ db: Float) -> CGFloat {
-            let clamped = min(max(db, Self.floorDB), 0)
-            return track.minX + track.width * CGFloat((clamped - Self.floorDB) / -Self.floorDB)
+            let clamped = min(max(db, floorDB), 0)
+            return track.minX + track.width * CGFloat((clamped - floorDB) / -floorDB)
         }
 
-        var zoneStart = Self.floorDB
+        var zoneStart = floorDB
         for zone in Self.zones {
             let left = x(zoneStart)
             let right = min(x(zone.upTo), x(levelDB))
@@ -55,7 +58,7 @@ final class MeterView: NSView {
             zoneStart = zone.upTo
         }
 
-        if holdDB > Self.floorDB {
+        if holdDB > floorDB {
             let color = Self.zones.first { holdDB <= $0.upTo }?.color ?? .systemRed
             color.setFill()
             let tickWidth: CGFloat = 1.5
