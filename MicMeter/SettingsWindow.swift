@@ -37,10 +37,95 @@ final class LoginItem: ObservableObject {
     }
 }
 
+/// The app's language, picked here or in System Settings (Language & Region > Applications).
+@MainActor
+final class AppLanguage: ObservableObject {
+    /// The app's languages, each named in itself. Names are not translated.
+    static let choices: [(code: String, name: String)] = [
+        ("en", "English"),
+        ("ko", "한국어"),
+        ("ja", "日本語"),
+        ("zh-Hans", "简体中文"),
+        ("zh-Hant", "繁體中文"),
+        ("de", "Deutsch"),
+        ("fr", "Français"),
+        ("es", "Español"),
+        ("it", "Italiano"),
+        ("pt-BR", "Português (Brasil)"),
+        ("ru", "Русский"),
+        ("nl", "Nederlands"),
+        ("pl", "Polski"),
+        ("tr", "Türkçe"),
+        ("vi", "Tiếng Việt"),
+        ("id", "Bahasa Indonesia"),
+    ]
+
+    /// One of the choices' codes, or nil to follow the system.
+    @Published private(set) var picked: String?
+    /// Our own line for a failed restart, with the system's reason under it.
+    @Published var error: (message: String, reason: String)?
+    /// On from the restart click until the app quits, or until opening it again failed.
+    /// A second click would open a second new instance.
+    @Published private(set) var isRestarting = false
+
+    init() { refresh() }
+
+    /// Reads the saved value again, in case it was changed in System Settings.
+    /// A value matching none of the choices (such as "ko-KR") shows as the closest one.
+    func refresh() {
+        picked = AppSettings.appLanguage.flatMap { saved in
+            let codes = Self.choices.map(\.code)
+            return Bundle.preferredLocalizations(from: codes, forPreferences: [saved])
+                .first { codes.contains($0) }
+        }
+    }
+
+    func pick(_ code: String?) {
+        error = nil
+        // Only a change is written, so a value set in System Settings is not replaced by
+        // reopening the same choice.
+        guard code != picked else { return }
+        AppSettings.appLanguage = code
+        picked = code
+    }
+
+    /// Whether the language in use differs from the one the picked value gives on launch.
+    var needsRestart: Bool {
+        let inUse = Bundle.main.preferredLocalizations.first
+        let preferences = picked.map { [$0] } ?? Self.systemLanguages
+        // Without the system list (if it cannot be read) the answer would be a guess.
+        guard !preferences.isEmpty else { return false }
+        let next = Bundle.preferredLocalizations(
+            from: Bundle.main.localizations.filter { $0 != "Base" }, forPreferences: preferences
+        ).first
+        return next != inUse
+    }
+
+    /// The system's language list, without this app's own setting.
+    private static var systemLanguages: [String] {
+        UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?[
+            AppSettings.Key.appleLanguages] as? [String] ?? []
+    }
+
+    func restart() {
+        guard !isRestarting else { return }
+        error = nil
+        isRestarting = true
+        Relaunch.now { [weak self] error in
+            self?.isRestarting = false
+            self?.error = (
+                String(localized: "Couldn’t restart MicMeter. Quit it and open it again."),
+                error.localizedDescription
+            )
+        }
+    }
+}
+
 /// Only reads and writes settings. The app delegate reacts to the changes in UserDefaults.
 struct SettingsView: View {
     @ObservedObject var loginItem: LoginItem
     @ObservedObject var mute: MuteController
+    @ObservedObject var language: AppLanguage
     @AppStorage(AppSettings.Key.openBluetoothDefault) private var openBluetoothDefault = false
     @AppStorage(AppSettings.Key.muteDeviceUID) private var muteDeviceUID: String?
     @AppStorage(AppSettings.Key.muteDeviceName) private var muteDeviceName: String?
@@ -147,6 +232,37 @@ struct SettingsView: View {
                             .foregroundStyle(.red)
                     }
                 }
+                Section {
+                    Picker(
+                        "Language",
+                        selection: Binding(get: { language.picked }, set: { language.pick($0) })
+                    ) {
+                        Text("Same as System").tag(String?.none)
+                        Divider()
+                        ForEach(AppLanguage.choices, id: \.code) { choice in
+                            Text(verbatim: choice.name).tag(Optional(choice.code))
+                        }
+                    }
+                    if language.needsRestart {
+                        LabeledContent {
+                            Button("Restart Now") { language.restart() }
+                                .disabled(language.isRestarting)
+                        } label: {
+                            Text("The new language appears after MicMeter restarts.")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    if let error = language.error {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(error.message)
+                                .foregroundStyle(.red)
+                            Text(error.reason)
+                                .foregroundStyle(.secondary)
+                        }
+                        .font(.callout)
+                    }
+                }
             }
             .formStyle(.grouped)
             .scrollDisabled(true)
@@ -159,8 +275,9 @@ struct SettingsView: View {
         }
         .frame(width: 440)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            // Picks up an approval given in System Settings while the window was open.
+            // Picks up an approval or a language given in System Settings while the window was open.
             loginItem.refresh()
+            language.refresh()
         }
     }
 }
@@ -225,6 +342,7 @@ struct HotKeyField: View {
 @MainActor
 final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let loginItem = LoginItem()
+    private let language = AppLanguage()
     private let mute: MuteController
     private var window: NSWindow?
 
@@ -236,6 +354,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     func show() {
         loginItem.error = nil
         loginItem.refresh()
+        language.error = nil
+        language.refresh()
         mute.refresh()
 
         let window = self.window ?? makeWindow()
@@ -249,7 +369,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     private func makeWindow() -> NSWindow {
         let hosting = NSHostingController(
-            rootView: SettingsView(loginItem: loginItem, mute: mute))
+            rootView: SettingsView(loginItem: loginItem, mute: mute, language: language))
         hosting.sizingOptions = .preferredContentSize
         let window = NSWindow(contentViewController: hosting)
         window.title = String(localized: "MicMeter Settings")
