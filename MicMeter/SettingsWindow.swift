@@ -127,6 +127,7 @@ struct SettingsView: View {
     @ObservedObject var mute: MuteController
     @ObservedObject var language: AppLanguage
     @AppStorage(AppSettings.Key.openBluetoothDefault) private var openBluetoothDefault = false
+    @AppStorage(AppSettings.Key.gaugeFloorDB) private var gaugeFloorDB = AppSettings.defaultGaugeFloorDB
     @AppStorage(AppSettings.Key.muteDeviceUID) private var muteDeviceUID: String?
     @AppStorage(AppSettings.Key.muteDeviceName) private var muteDeviceName: String?
 
@@ -158,6 +159,16 @@ struct SettingsView: View {
                 }
                 muteDeviceUID = uid
             })
+    }
+
+    /// Shows a saved value that is not one of the choices as the default, as the gauge does.
+    private var gaugeFloor: Binding<Int> {
+        Binding(
+            get: {
+                AppSettings.gaugeFloorChoices.contains(gaugeFloorDB)
+                    ? gaugeFloorDB : AppSettings.defaultGaugeFloorDB
+            },
+            set: { gaugeFloorDB = $0 })
     }
 
     private var targetStatus: (text: String, isProblem: Bool)? {
@@ -212,6 +223,14 @@ struct SettingsView: View {
                     Toggle(isOn: $openBluetoothDefault) {
                         Text("Show level for Bluetooth earbuds")
                         Text("Shows the level even when Bluetooth earbuds such as AirPods are the default input. Turning this on switches the earbuds to call mode, which can lower music quality.")
+                    }
+                    Picker(selection: gaugeFloor) {
+                        Text("−60 dB (most sensitive)").tag(-60)
+                        Text("−50 dB").tag(-50)
+                        Text("−40 dB (noisy mics)").tag(-40)
+                    } label: {
+                        Text("Gauge starts at")
+                        Text("Raise it if the gauge moves when you are not speaking.")
                     }
                 }
                 Section("Microphone Mute") {
