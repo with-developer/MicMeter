@@ -106,7 +106,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otra app ya usa %@. Elige otra función rápida."
+            "value" : "Otra app ya usa %@. Elige otro atajo."
           }
         },
         "fr" : {
@@ -136,7 +136,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: 다른 앱이 이미 쓰고 있어 등록하지 못했습니다. 다른 단축키를 고르세요."
+            "value" : "%@: 다른 앱이 이미 쓰고 있어서 등록하지 못했어요. 다른 단축키를 골라 주세요."
           }
         },
         "nl" : {
@@ -178,13 +178,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 已被另一个 App 使用。请选择其他快捷键。"
+            "value" : "%@ 已被其他 App 使用。请选择其他快捷键。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 已由另一個 App 使用。請選擇其他快速鍵。"
+            "value" : "%@ 已被其他 App 使用。請選擇其他快速鍵。"
           }
         }
       }
@@ -294,13 +294,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: Silenciado actualmente."
+            "value" : "%@: ahora está silenciado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ : Son actuellement coupé."
+            "value" : "%@ : actuellement coupé."
           }
         },
         "id" : {
@@ -312,7 +312,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: Attualmente silenziato."
+            "value" : "%@: attualmente disattivato."
           }
         },
         "ja" : {
@@ -324,7 +324,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: 지금 꺼져 있습니다."
+            "value" : "%@: 지금 꺼져 있어요."
           }
         },
         "nl" : {
@@ -354,7 +354,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: Şu anda sessizde."
+            "value" : "%@: Şu anda sessiz."
           }
         },
         "vi" : {
@@ -388,13 +388,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: Este dispositivo no se puede silenciar."
+            "value" : "%@: este dispositivo no se puede silenciar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ : Le son de ce périphérique ne peut pas être coupé."
+            "value" : "%@ : impossible de couper ce micro."
           }
         },
         "id" : {
@@ -406,7 +406,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: Questo dispositivo non può essere silenziato."
+            "value" : "%@: impossibile disattivare questo microfono."
           }
         },
         "ja" : {
@@ -418,7 +418,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: 이 장치는 음소거를 지원하지 않습니다."
+            "value" : "%@: 이 장치는 음소거를 지원하지 않아요."
           }
         },
         "nl" : {
@@ -512,19 +512,19 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "시스템 설정의 로그인 항목에서 MicMeter를 허용해야 합니다."
+            "value" : "시스템 설정의 로그인 항목에서 MicMeter를 허용해 주세요."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sta MicMeter toe bij Inlogonderdelen in Systeeminstellingen."
+            "value" : "Sta MicMeter toe bij “Inlogonderdelen” in Systeeminstellingen."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zezwól na MicMeter w sekcji „Rzeczy otwierane podczas logowania” w Ustawieniach systemowych."
+            "value" : "Zezwól na działanie MicMeter w sekcji „Rzeczy otwierane podczas logowania” w Ustawieniach systemowych."
           }
         },
         "pt-BR" : {
@@ -888,13 +888,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "로그인 항목에 MicMeter를 추가하지 못했습니다."
+            "value" : "로그인 항목에 MicMeter를 추가하지 못했어요."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kan MicMeter niet toevoegen aan inlogonderdelen."
+            "value" : "Kan MicMeter niet toevoegen aan de inlogonderdelen."
           }
         },
         "pl" : {
@@ -952,7 +952,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha encontrado ningún dispositivo para silenciar."
+            "value" : "No se ha encontrado ningún dispositivo que silenciar."
           }
         },
         "fr" : {
@@ -964,13 +964,13 @@
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tidak dapat menemukan perangkat untuk dibisukan."
+            "value" : "Tidak dapat menemukan perangkat yang akan dibisukan."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile trovare un dispositivo da silenziare."
+            "value" : "Impossibile trovare un microfono da disattivare."
           }
         },
         "ja" : {
@@ -982,13 +982,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "음소거할 장치를 찾지 못했습니다."
+            "value" : "끌 장치를 찾지 못했어요."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Geen apparaat gevonden om te dempen."
+            "value" : "Geen te dempen apparaat gevonden."
           }
         },
         "pl" : {
@@ -1076,13 +1076,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "로그인 항목에서 MicMeter를 빼지 못했습니다."
+            "value" : "로그인 항목에서 MicMeter를 빼지 못했어요."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kan MicMeter niet verwijderen uit inlogonderdelen."
+            "value" : "Kan MicMeter niet verwijderen uit de inlogonderdelen."
           }
         },
         "pl" : {
@@ -1170,7 +1170,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MicMeter를 다시 시작하지 못했습니다. 종료한 뒤 다시 여세요."
+            "value" : "MicMeter를 다시 시작하지 못했어요. 종료한 뒤 다시 열어 주세요."
           }
         },
         "nl" : {
@@ -1240,7 +1240,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Périphérique actuel : %@"
+            "value" : "Micro actuel : %@"
           }
         },
         "id" : {
@@ -1252,7 +1252,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dispositivo attuale: %@"
+            "value" : "Microfono attuale: %@"
           }
         },
         "ja" : {
@@ -1264,7 +1264,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "지금 대상: %@"
+            "value" : "지금 끌 장치: %@"
           }
         },
         "nl" : {
@@ -1328,13 +1328,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Silenciado actualmente."
+            "value" : "Ahora está silenciado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Son actuellement coupé."
+            "value" : "Micro actuellement coupé."
           }
         },
         "id" : {
@@ -1346,7 +1346,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Attualmente silenziato."
+            "value" : "Microfono attualmente disattivato."
           }
         },
         "ja" : {
@@ -1358,7 +1358,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "지금 꺼져 있습니다."
+            "value" : "지금 꺼져 있어요."
           }
         },
         "nl" : {
@@ -1388,7 +1388,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Şu anda sessizde."
+            "value" : "Şu anda sessiz."
           }
         },
         "vi" : {
@@ -1422,7 +1422,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dispositivo para silenciar"
+            "value" : "Dispositivo que silenciar"
           }
         },
         "fr" : {
@@ -1434,13 +1434,13 @@
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Perangkat untuk dibisukan"
+            "value" : "Perangkat yang akan dibisukan"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dispositivo da silenziare"
+            "value" : "Microfono da disattivare"
           }
         },
         "ja" : {
@@ -1452,13 +1452,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "음소거할 장치"
+            "value" : "끌 장치"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apparaat om te dempen"
+            "value" : "Te dempen apparaat"
           }
         },
         "pl" : {
@@ -1528,7 +1528,7 @@
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "File"
+            "value" : "Arsip"
           }
         },
         "it" : {
@@ -1604,37 +1604,37 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anzeige beginnt bei"
+            "value" : "Pegelanzeige beginnt bei"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inicio del medidor"
+            "value" : "El medidor empieza en"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Début de la jauge"
+            "value" : "L’indicateur commence à"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Titik awal meteran"
+            "value" : "Pengukur level mulai dari"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inizio dell’indicatore"
+            "value" : "L’indicatore parte da"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ゲージの開始点"
+            "value" : "レベルメーターの下限"
           }
         },
         "ko" : {
@@ -1646,19 +1646,19 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meter begint bij"
+            "value" : "Niveaumeter begint bij"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Początek wskaźnika"
+            "value" : "Wskaźnik zaczyna się od"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Início do medidor"
+            "value" : "O medidor começa em"
           }
         },
         "ru" : {
@@ -1676,19 +1676,19 @@
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Điểm bắt đầu thanh đo"
+            "value" : "Thanh đo mức bắt đầu từ"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "音量条起点"
+            "value" : "音量条下限"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "音量條起點"
+            "value" : "音量條下限"
           }
         }
       }
@@ -1816,13 +1816,13 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Indicatore di livello disattivato"
+            "value" : "Indicatore di livello spento"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "レベルメーターオフ"
+            "value" : "レベルメーターはオフ"
           }
         },
         "ko" : {
@@ -1858,25 +1858,25 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Düzey ölçer kapalı"
+            "value" : "Düzey göstergesi kapalı"
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Đồng hồ mức đã tắt"
+            "value" : "Thanh đo mức đã tắt"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "音量表已关闭"
+            "value" : "音量条已关闭"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "音量表已關閉"
+            "value" : "音量條已關閉"
           }
         }
       }
@@ -2004,7 +2004,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Silenziamento del microfono"
+            "value" : "Disattivazione microfono"
           }
         },
         "ja" : {
@@ -2016,7 +2016,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "마이크 음소거"
+            "value" : "마이크 끄기"
           }
         },
         "nl" : {
@@ -2110,7 +2110,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "마이크 권한이 필요합니다"
+            "value" : "마이크 권한이 필요해요"
           }
         },
         "nl" : {
@@ -2192,7 +2192,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Microfono silenziato"
+            "value" : "Microfono disattivato"
           }
         },
         "ja" : {
@@ -2234,7 +2234,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mikrofon sessizde"
+            "value" : "Mikrofon sessiz"
           }
         },
         "vi" : {
@@ -2286,7 +2286,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Silenzia microfono"
+            "value" : "Disattiva microfono"
           }
         },
         "ja" : {
@@ -2304,7 +2304,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Microfoon dempen"
+            "value" : "Demp microfoon"
           }
         },
         "pl" : {
@@ -2380,7 +2380,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Silenzia microfono (%@)"
+            "value" : "Disattiva microfono (%@)"
           }
         },
         "ja" : {
@@ -2398,7 +2398,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Microfoon dempen (%@)"
+            "value" : "Demp microfoon (%@)"
           }
         },
         "pl" : {
@@ -2456,7 +2456,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Función rápida para silenciar/activar"
+            "value" : "Atajo para silenciar/reactivar"
           }
         },
         "fr" : {
@@ -2474,13 +2474,13 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abbreviazione per silenziare/riattivare"
+            "value" : "Abbreviazione per disattivare/riattivare"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "消音／消音解除のショートカット"
+            "value" : "消音を切り替えるショートカット"
           }
         },
         "ko" : {
@@ -2498,7 +2498,7 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skrót wyciszania/włączania"
+            "value" : "Skrót wyciszania"
           }
         },
         "pt-BR" : {
@@ -2516,13 +2516,13 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sessize alma/açma kestirmesi"
+            "value" : "Sessize alma kestirmesi"
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Phím tắt tắt/bật tiếng"
+            "value" : "Phím tắt để tắt/bật tiếng"
           }
         },
         "zh-Hans" : {
@@ -2556,7 +2556,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Son coupé : %@"
+            "value" : "Micro coupé : %@"
           }
         },
         "id" : {
@@ -2568,7 +2568,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Silenziato: %@"
+            "value" : "Disattivato: %@"
           }
         },
         "ja" : {
@@ -2610,7 +2610,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sessizde: %@"
+            "value" : "Sessiz: %@"
           }
         },
         "vi" : {
@@ -2644,7 +2644,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No hay ningún dispositivo para silenciar"
+            "value" : "No hay ningún dispositivo que silenciar"
           }
         },
         "fr" : {
@@ -2656,13 +2656,13 @@
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tidak ada perangkat untuk dibisukan"
+            "value" : "Tidak ada perangkat yang akan dibisukan"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nessun dispositivo da silenziare"
+            "value" : "Nessun microfono da disattivare"
           }
         },
         "ja" : {
@@ -2674,7 +2674,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "음소거할 장치를 찾지 못함"
+            "value" : "끌 장치를 찾지 못함"
           }
         },
         "nl" : {
@@ -2768,7 +2768,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "입력 장치를 찾지 못했습니다"
+            "value" : "입력 장치를 찾지 못했어요"
           }
         },
         "nl" : {
@@ -2968,7 +2968,7 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otwórz rzeczy logowania"
+            "value" : "Otwórz Ustawienia systemowe"
           }
         },
         "pt-BR" : {
@@ -3062,7 +3062,7 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otwieraj po zalogowaniu"
+            "value" : "Otwieraj przy logowaniu"
           }
         },
         "pt-BR" : {
@@ -3120,7 +3120,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Confidentialité"
+            "value" : "Politique de confidentialité"
           }
         },
         "id" : {
@@ -3296,55 +3296,55 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erhöhe den Wert, wenn sich die Anzeige bewegt, obwohl du nicht sprichst."
+            "value" : "Erhöhe den Wert, wenn sich die Pegelanzeige bewegt, obwohl du nicht sprichst."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Súbelo si el medidor se mueve cuando no estás hablando."
+            "value" : "Sube el valor si el medidor se mueve cuando no hablas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Augmentez cette valeur si la jauge bouge alors que vous ne parlez pas."
+            "value" : "Augmentez cette valeur si l’indicateur bouge alors que vous ne parlez pas."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Naikkan jika meteran bergerak saat Anda tidak berbicara."
+            "value" : "Naikkan jika pengukur level bergerak saat Anda tidak berbicara."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alzalo se l’indicatore si muove quando non stai parlando."
+            "value" : "Alza il valore se l’indicatore si muove quando non parli."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "話していないときもゲージが動く場合は、開始点を上げてください。"
+            "value" : "話していないときもレベルメーターが動く場合は、下限を上げてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "말하지 않을 때도 막대가 움직이면 시작점을 높이세요."
+            "value" : "말하지 않는데도 게이지가 움직이면 시작점을 높이세요."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verhoog dit als de meter beweegt terwijl je niet praat."
+            "value" : "Verhoog dit als de niveaumeter beweegt terwijl je niet praat."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Podnieś, jeśli wskaźnik porusza się, gdy nie mówisz."
+            "value" : "Zwiększ tę wartość, jeśli wskaźnik porusza się, gdy nie mówisz."
           }
         },
         "pt-BR" : {
@@ -3356,7 +3356,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Повысьте значение, если шкала движется, когда вы молчите."
+            "value" : "Повысьте значение, если индикатор реагирует, когда вы молчите."
           }
         },
         "tr" : {
@@ -3368,19 +3368,19 @@
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hãy tăng lên nếu thanh đo vẫn chạy khi bạn không nói."
+            "value" : "Hãy tăng lên nếu thanh đo mức vẫn nhảy khi bạn không nói."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如果不说话时音量条也在跳动，请调高起点。"
+            "value" : "如果不说话时音量条也在跳动，请调高下限。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如果不說話時音量條也在跳動，請調高起點。"
+            "value" : "如果不說話時音量條也在跳動，請調高下限。"
           }
         }
       }
@@ -3484,19 +3484,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wie im System"
+            "value" : "Systemsprache"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Igual que el sistema"
+            "value" : "Idioma del sistema"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comme le système"
+            "value" : "Langue du système"
           }
         },
         "id" : {
@@ -3508,7 +3508,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Come il sistema"
+            "value" : "Lingua di sistema"
           }
         },
         "ja" : {
@@ -3526,13 +3526,13 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zelfde als systeem"
+            "value" : "Systeemtaal"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jak w systemie"
+            "value" : "Język systemu"
           }
         },
         "pt-BR" : {
@@ -3568,7 +3568,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "跟隨系統"
+            "value" : "與系統相同"
           }
         }
       }
@@ -3584,13 +3584,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Igual que el medidor"
+            "value" : "El mismo que el medidor"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comme l’indicateur"
+            "value" : "Même micro que l’indicateur"
           }
         },
         "id" : {
@@ -3602,7 +3602,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Come l’indicatore"
+            "value" : "Lo stesso dell’indicatore"
           }
         },
         "ja" : {
@@ -3614,7 +3614,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "음량을 보는 장치와 같은 장치"
+            "value" : "음량을 보는 장치와 같음"
           }
         },
         "nl" : {
@@ -3626,7 +3626,7 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "To samo co wskaźnik"
+            "value" : "Jak dla wskaźnika poziomu"
           }
         },
         "pt-BR" : {
@@ -3638,31 +3638,31 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Как для индикатора"
+            "value" : "То же, что для индикатора"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Düzey ölçerle aynı"
+            "value" : "Düzey göstergesiyle aynı"
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Giống đồng hồ mức"
+            "value" : "Giống thanh đo mức"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "与音量显示相同的设备"
+            "value" : "与音量条相同的设备"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "與音量顯示相同的裝置"
+            "value" : "與音量條相同的裝置"
           }
         }
       }
@@ -3772,7 +3772,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otra app ya usa la función rápida %@"
+            "value" : "Otra app ya usa el atajo %@"
           }
         },
         "fr" : {
@@ -3844,13 +3844,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "快捷键 %@ 已被另一个 App 使用"
+            "value" : "快捷键 %@ 已被其他 App 使用"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "快速鍵 %@ 已由另一個 App 使用"
+            "value" : "快速鍵 %@ 已被其他 App 使用"
           }
         }
       }
@@ -3878,7 +3878,7 @@
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tampilkan Level Untuk"
+            "value" : "Tampilkan Level untuk"
           }
         },
         "it" : {
@@ -3908,31 +3908,31 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pokaż poziom dla"
+            "value" : "Pokaż poziom urządzenia"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mostrar Nível de"
+            "value" : "Mostrar Nível"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Показывать уровень для"
+            "value" : "Показывать уровень"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Düzeyi Gösterilecek Giriş Aygıtı"
+            "value" : "Düzeyi Gösterilecek Aygıt"
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hiển thị mức cho"
+            "value" : "Hiển thị mức của"
           }
         },
         "zh-Hans" : {
@@ -3996,13 +3996,13 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toon niveau van Bluetooth-oordopjes"
+            "value" : "Toon niveau van Bluetooth-oortjes"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pokaż poziom słuchawek Bluetooth"
+            "value" : "Pokazuj poziom słuchawek Bluetooth"
           }
         },
         "pt-BR" : {
@@ -4026,7 +4026,7 @@
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hiển thị mức cho tai nghe Bluetooth"
+            "value" : "Hiển thị mức của tai nghe Bluetooth"
           }
         },
         "zh-Hans" : {
@@ -4060,7 +4060,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Affiche le niveau même lorsque des écouteurs Bluetooth comme les AirPods sont l’entrée par défaut. L’activation fait passer les écouteurs en mode appel, ce qui peut réduire la qualité de la musique."
+            "value" : "Affiche le niveau même lorsque des écouteurs Bluetooth comme les AirPods servent d’entrée par défaut. Cette option fait passer les écouteurs en mode appel, ce qui peut réduire la qualité de la musique."
           }
         },
         "id" : {
@@ -4072,37 +4072,37 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mostra il livello anche quando degli auricolari Bluetooth come AirPods sono l’input predefinito. Attivando questa opzione, gli auricolari passano alla modalità chiamata, che può ridurre la qualità della musica."
+            "value" : "Mostra il livello anche quando l’input predefinito sono auricolari Bluetooth come gli AirPods. Se attivi questa opzione, gli auricolari passano alla modalità chiamata e la qualità della musica può peggiorare."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AirPodsなどのBluetoothイヤフォンがデフォルトの入力のときもレベルを表示します。オンにするとイヤフォンが通話モードに切り替わり、音楽の音質が下がることがあります。"
+            "value" : "AirPodsなどのBluetoothイヤフォンがデフォルトの入力装置のときもレベルを表示します。オンにするとイヤフォンが通話モードに切り替わり、音楽の音質が下がることがあります。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AirPods 같은 블루투스 이어폰이 기본 입력일 때도 음량을 봅니다. 켜면 이어폰이 통화 모드로 바뀌어 음악 음질이 떨어질 수 있습니다."
+            "value" : "AirPods 같은 블루투스 이어폰이 기본 입력일 때도 음량을 보여 줘요. 켜면 이어폰이 통화 모드로 바뀌어 음악 음질이 떨어질 수 있어요."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toont het niveau ook wanneer Bluetooth-oordopjes zoals AirPods de standaardinvoer zijn. Als je dit inschakelt, schakelen de oordopjes over naar de belmodus, wat de muziekkwaliteit kan verlagen."
+            "value" : "Toont het niveau ook wanneer Bluetooth-oortjes zoals AirPods de standaardinvoer zijn. Als je dit aanzet, schakelen de oortjes over naar de gespreksmodus, wat de muziekkwaliteit kan verlagen."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pokazuje poziom, nawet gdy domyślnym wejściem są słuchawki Bluetooth, np. AirPods. Po włączeniu słuchawki przechodzą w tryb rozmowy, co może obniżyć jakość muzyki."
+            "value" : "Pokazuje poziom, nawet gdy domyślnym wejściem są słuchawki Bluetooth, np. AirPods. Po włączeniu tej opcji słuchawki przechodzą w tryb rozmowy, co może obniżyć jakość muzyki."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mostra o nível mesmo quando fones Bluetooth como os AirPods são a entrada padrão. Ao ativar, os fones mudam para o modo de chamada, o que pode reduzir a qualidade da música."
+            "value" : "Mostra o nível mesmo quando fones Bluetooth como os AirPods são a entrada padrão. Com esta opção ativada, os fones passam para o modo de chamada, o que pode reduzir a qualidade da música."
           }
         },
         "ru" : {
@@ -4284,7 +4284,7 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Domyślne systemowe"
+            "value" : "Domyślne w systemie"
           }
         },
         "pt-BR" : {
@@ -4296,7 +4296,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Системное по умолчанию"
+            "value" : "Как в системе"
           }
         },
         "tr" : {
@@ -4378,7 +4378,7 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Domyślne systemowe (%@)"
+            "value" : "Domyślne w systemie (%@)"
           }
         },
         "pt-BR" : {
@@ -4390,7 +4390,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Системное по умолчанию (%@)"
+            "value" : "Как в системе (%@)"
           }
         },
         "tr" : {
@@ -4430,7 +4430,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El dispositivo para silenciar no está conectado"
+            "value" : "El dispositivo que silenciar no está conectado"
           }
         },
         "fr" : {
@@ -4442,13 +4442,13 @@
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Perangkat untuk dibisukan tidak terhubung"
+            "value" : "Perangkat yang akan dibisukan tidak terhubung"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il dispositivo da silenziare non è connesso"
+            "value" : "Il microfono da disattivare non è connesso"
           }
         },
         "ja" : {
@@ -4460,13 +4460,13 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "음소거할 장치가 연결되어 있지 않음"
+            "value" : "끌 장치가 연결되어 있지 않음"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Het apparaat om te dempen is niet verbonden"
+            "value" : "Het te dempen apparaat is niet verbonden"
           }
         },
         "pl" : {
@@ -4542,7 +4542,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La nuova lingua verrà mostrata al riavvio di MicMeter."
+            "value" : "La nuova lingua sarà applicata al riavvio di MicMeter."
           }
         },
         "ja" : {
@@ -4554,7 +4554,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MicMeter를 다시 시작하면 새 언어로 바뀝니다."
+            "value" : "MicMeter를 다시 시작하면 새 언어로 바뀌어요."
           }
         },
         "nl" : {
@@ -4578,13 +4578,13 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Новый язык появится после перезапуска MicMeter."
+            "value" : "Язык сменится после перезапуска MicMeter."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yeni dil, MicMeter yeniden başlatıldığında görünür."
+            "value" : "Yeni dil, MicMeter yeniden başlatıldığında geçerli olur."
           }
         },
         "vi" : {
@@ -4624,7 +4624,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le son de ce périphérique ne peut pas être coupé"
+            "value" : "Impossible de couper ce micro"
           }
         },
         "id" : {
@@ -4636,7 +4636,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questo dispositivo non può essere silenziato"
+            "value" : "Impossibile disattivare questo microfono"
           }
         },
         "ja" : {
@@ -4718,7 +4718,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le son de ce périphérique ne peut pas être coupé."
+            "value" : "Impossible de couper ce micro."
           }
         },
         "id" : {
@@ -4730,7 +4730,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questo dispositivo non può essere silenziato."
+            "value" : "Impossibile disattivare questo microfono."
           }
         },
         "ja" : {
@@ -4742,7 +4742,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 장치는 음소거를 지원하지 않습니다."
+            "value" : "이 장치는 음소거를 지원하지 않아요."
           }
         },
         "nl" : {
@@ -4812,7 +4812,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce micro n’est pas connecté. Vous pourrez en couper le son une fois qu’il sera connecté."
+            "value" : "Ce micro n’est pas connecté. Vous pourrez le couper une fois connecté."
           }
         },
         "id" : {
@@ -4824,7 +4824,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questo dispositivo non è connesso. Potrai silenziarlo una volta connesso."
+            "value" : "Questo microfono non è connesso. Potrai disattivarlo quando sarà connesso."
           }
         },
         "ja" : {
@@ -4836,7 +4836,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 장치가 연결되어 있지 않습니다. 연결되면 음소거할 수 있습니다."
+            "value" : "이 장치가 연결되어 있지 않아요. 연결되면 끌 수 있어요."
           }
         },
         "nl" : {
@@ -4924,25 +4924,25 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bluetoothイヤフォンのレベルを見るには、メニューで選択するか、設定で“Bluetoothイヤフォンでもレベルを表示”をオンにしてください"
+            "value" : "Bluetoothイヤフォンのレベルを表示するには、メニューで選択するか、設定で“Bluetoothイヤフォンでもレベルを表示”をオンにしてください"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "블루투스 이어폰의 음량은 메뉴에서 직접 고르거나 설정에서 ‘블루투스 이어폰일 때도 음량 보기’를 켜야 볼 수 있습니다"
+            "value" : "블루투스 이어폰의 음량을 보려면 메뉴에서 이어폰을 고르거나, 설정에서 ‘블루투스 이어폰일 때도 음량 보기’를 켜세요"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Om het niveau van Bluetooth-oordopjes te zien, kies je ze in het menu of schakel je “Toon niveau van Bluetooth-oordopjes” in bij Instellingen"
+            "value" : "Om het niveau van Bluetooth-oortjes te zien, kies je ze in het menu of zet je “Toon niveau van Bluetooth-oortjes” aan in Instellingen"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aby zobaczyć poziom słuchawek Bluetooth, wybierz je w menu lub włącz „Pokaż poziom słuchawek Bluetooth” w ustawieniach"
+            "value" : "Aby zobaczyć poziom słuchawek Bluetooth, wybierz je w menu lub włącz „Pokazuj poziom słuchawek Bluetooth” w Ustawieniach"
           }
         },
         "pt-BR" : {
@@ -4966,7 +4966,7 @@
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Để xem mức của tai nghe Bluetooth, hãy chọn tai nghe trong menu hoặc bật “Hiển thị mức cho tai nghe Bluetooth” trong Cài đặt"
+            "value" : "Để xem mức của tai nghe Bluetooth, hãy chọn tai nghe trong menu hoặc bật “Hiển thị mức của tai nghe Bluetooth” trong Cài đặt"
           }
         },
         "zh-Hans" : {
@@ -5006,7 +5006,7 @@
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tekan tombol"
+            "value" : "Tekan pintasan"
           }
         },
         "it" : {
@@ -5060,7 +5060,7 @@
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nhấn phím"
+            "value" : "Nhấn phím tắt"
           }
         },
         "zh-Hans" : {
@@ -5124,7 +5124,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Demping opheffen (%@)"
+            "value" : "Hef demping op (%@)"
           }
         },
         "pl" : {
@@ -5300,7 +5300,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "−40 dB（ノイズの多いマイク）"
+            "value" : "−40 dB（ノイズの多いマイク向け）"
           }
         },
         "ko" : {
@@ -5318,7 +5318,7 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "−40 dB (szumiące mikrofony)"
+            "value" : "−40 dB (dla szumiących mikrofonów)"
           }
         },
         "pt-BR" : {
@@ -5330,19 +5330,19 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "−40 дБ (шумные микрофоны)"
+            "value" : "−40 дБ (для шумных микрофонов)"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "−40 dB (gürültülü mikrofonlar)"
+            "value" : "−40 dB (gürültülü mikrofonlar için)"
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "−40 dB (micro nhiều tạp âm)"
+            "value" : "−40 dB (micrô nhiều tạp âm)"
           }
         },
         "zh-Hans" : {
@@ -5488,13 +5488,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "−60 dB（最も敏感）"
+            "value" : "−60 dB（最高感度）"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "−60 dB (가장 민감)"
+            "value" : "−60 dB (가장 민감하게)"
           }
         },
         "nl" : {
@@ -5506,7 +5506,7 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "−60 dB (najczulszy)"
+            "value" : "−60 dB (najwyższa czułość)"
           }
         },
         "pt-BR" : {
