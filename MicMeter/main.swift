@@ -147,7 +147,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private static let mutedImage: NSImage? = {
         let config = NSImage.SymbolConfiguration(pointSize: 14, weight: .regular)
             .applying(NSImage.SymbolConfiguration(paletteColors: [.systemRed]))
-        let image = NSImage(systemSymbolName: "mic.slash.fill", accessibilityDescription: "마이크 꺼짐")?
+        let image = NSImage(systemSymbolName: "mic.slash.fill", accessibilityDescription: String(localized: "Microphone muted"))?
             .withSymbolConfiguration(config)
         image?.isTemplate = false
         return image
@@ -162,22 +162,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             muted
             ? Self.mutedImage
             : device == nil
-                ? NSImage(systemSymbolName: "mic.slash", accessibilityDescription: "음량 표시 꺼짐") : nil
+                ? NSImage(
+                    systemSymbolName: "mic.slash",
+                    accessibilityDescription: String(localized: "Level meter off")) : nil
 
-        var lines = [device.map { "\($0.name) 음량" } ?? idleReason()]
-        lines += mute.mutedDevices.map { "마이크 꺼짐: \($0.name)" }
+        var lines = [device.map { String(localized: "\($0.name) level") } ?? idleReason()]
+        lines += mute.mutedDevices.map { String(localized: "Muted: \($0.name)") }
         statusItem.button?.toolTip = lines.joined(separator: "\n")
     }
 
     /// Why no device is being read, for the tooltip.
     private func idleReason() -> String {
-        if !micAllowed { return "마이크 권한이 필요합니다" }
+        if !micAllowed { return String(localized: "Microphone access needed") }
         if AppSettings.inputDeviceUID == nil, !AppSettings.openBluetoothDefault,
             defaultDevice(in: InputDevice.all())?.isBluetooth == true
         {
-            return "블루투스 마이크는 메뉴에서 직접 고르거나 설정에서 허용해야 합니다"
+            return String(
+                localized: """
+                    To see the level of Bluetooth earbuds, choose them in the menu \
+                    or turn on “Show level for Bluetooth earbuds” in Settings
+                    """)
         }
-        return "입력 장치를 찾지 못했습니다"
+        return String(localized: "No input device found")
     }
 
     // MARK: - Gauge updates
@@ -227,11 +233,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         addMuteItems(to: menu)
         if micAllowed {
-            menu.addItem(.sectionHeader(title: "음량을 볼 입력 장치"))
+            menu.addItem(.sectionHeader(title: String(localized: "Show Level For")))
             let inputs = InputDevice.all()
             let defaultName = defaultDevice(in: inputs)?.name
             let follow = NSMenuItem(
-                title: "시스템 기본값" + (defaultName.map { " (\($0))" } ?? ""),
+                title: defaultName.map { String(localized: "System Default (\($0))") }
+                    ?? String(localized: "System Default"),
                 action: #selector(followSystemDefault), keyEquivalent: "")
             follow.target = self
             follow.state = AppSettings.inputDeviceUID == nil ? .on : .off
@@ -247,7 +254,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         } else {
             let item = NSMenuItem(
-                title: "마이크 권한 허용하기…", action: #selector(openMicrophoneSettings),
+                title: String(localized: "Allow Microphone Access…"), action: #selector(openMicrophoneSettings),
                 keyEquivalent: "")
             item.target = self
             menu.addItem(item)
@@ -255,11 +262,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
         let settings = NSMenuItem(
-            title: "설정…", action: #selector(openSettings), keyEquivalent: ",")
+            title: String(localized: "Settings…"), action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
         menu.addItem(
-            withTitle: "종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+            withTitle: String(localized: "Quit MicMeter"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 
     private func addMuteItems(to menu: NSMenu) {
@@ -270,7 +277,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(item)
         }
 
-        let toggle = NSMenuItem(title: "마이크 끄기", action: nil, keyEquivalent: "")
+        let toggle = NSMenuItem(title: String(localized: "Mute Microphone"), action: nil, keyEquivalent: "")
         if let key = AppSettings.muteHotKey, mute.failedHotKey == nil {
             toggle.keyEquivalent = key.menuKeyEquivalent
             toggle.keyEquivalentModifierMask = key.modifiers
@@ -278,27 +285,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(toggle)
         // The item does what the shortcut does: unmute what MicMeter muted first.
         if !mute.appMuted.isEmpty {
-            toggle.title = "마이크 켜기 (\(mute.appMuted.map(\.name).joined(separator: ", ")))"
+            let names = mute.appMuted.map(\.name).joined(separator: ", ")
+            toggle.title = String(localized: "Unmute Microphone (\(names))")
             toggle.action = #selector(toggleMute)
             toggle.target = self
         } else {
             switch mute.target {
             case .ready(let device, let muted):
-                toggle.title = (muted ? "마이크 켜기" : "마이크 끄기") + " (\(device.name))"
+                toggle.title =
+                    muted
+                    ? String(localized: "Unmute Microphone (\(device.name))")
+                    : String(localized: "Mute Microphone (\(device.name))")
                 toggle.action = #selector(toggleMute)
                 toggle.target = self
             case .unsupported(let device):
-                toggle.title += " (\(device.name))"
-                note("이 장치는 음소거를 지원하지 않음")
+                toggle.title = String(localized: "Mute Microphone (\(device.name))")
+                note(String(localized: "This device can’t be muted"))
             case .missing(let name):
-                if let name { toggle.title += " (\(name))" }
-                note("음소거할 장치가 연결되어 있지 않음")
+                if let name { toggle.title = String(localized: "Mute Microphone (\(name))") }
+                note(String(localized: "The device to mute isn’t connected"))
             case .none:
-                note("음소거할 장치를 찾지 못함")
+                note(String(localized: "No device to mute"))
             }
         }
         if let failed = mute.failedHotKey {
-            note("다른 앱이 이미 쓰는 단축키(\(failed.displayString))라 등록하지 못함")
+            note(String(localized: "Shortcut \(failed.displayString) is in use by another app"))
         }
         menu.addItem(.separator())
     }
@@ -307,14 +318,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func makeMainMenu() -> NSMenu {
         let appMenu = NSMenu()
         let settings = NSMenuItem(
-            title: "설정…", action: #selector(openSettings), keyEquivalent: ",")
+            title: String(localized: "Settings…"), action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         appMenu.addItem(settings)
         appMenu.addItem(
-            withTitle: "종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        let fileMenu = NSMenu(title: "파일")
+            withTitle: String(localized: "Quit MicMeter"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let fileMenu = NSMenu(title: String(localized: "File"))
         fileMenu.addItem(
-            withTitle: "닫기", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+            withTitle: String(localized: "Close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
 
         let mainMenu = NSMenu()
         for submenu in [appMenu, fileMenu] {
