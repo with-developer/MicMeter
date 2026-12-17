@@ -3596,7 +3596,7 @@
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sama dengan pengukur level"
+            "value" : "Sama dengan pengukur"
           }
         },
         "it" : {
@@ -3638,7 +3638,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "То же, что для индикатора"
+            "value" : "Как у индикатора"
           }
         },
         "tr" : {
@@ -5458,7 +5458,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "−60 dB (am empfindlichsten)"
+            "value" : "−60 dB (empfindlichste)"
           }
         },
         "es" : {
@@ -5506,7 +5506,7 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "−60 dB (najwyższa czułość)"
+            "value" : "−60 dB (najczulszy)"
           }
         },
         "pt-BR" : {
@@ -5518,7 +5518,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "−60 дБ (самая высокая чувствительность)"
+            "value" : "−60 дБ (самая чуткая)"
           }
         },
         "tr" : {
