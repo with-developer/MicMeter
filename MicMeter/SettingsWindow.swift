@@ -130,6 +130,13 @@ struct SettingsView: View {
     @AppStorage(AppSettings.Key.muteDeviceUID) private var muteDeviceUID: String?
     @AppStorage(AppSettings.Key.muteDeviceName) private var muteDeviceName: String?
 
+    /// A MicMeter page on the website, in Korean when the app shows Korean and otherwise in
+    /// English, the two languages the site has.
+    private static func sitePage(_ page: String) -> URL {
+        let korean = Bundle.main.preferredLocalizations.first == "ko"
+        return URL(string: "https://with-developer.github.io/\(korean ? "ko/" : "")micmeter/\(page)/")!
+    }
+
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
     }
@@ -268,10 +275,16 @@ struct SettingsView: View {
             .scrollDisabled(true)
             .fixedSize(horizontal: false, vertical: true)
 
-            Text("Version \(version)")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .padding(.bottom, 14)
+            HStack(spacing: 6) {
+                Text("Version \(version)")
+                    .foregroundStyle(.secondary)
+                Text(verbatim: "·").foregroundStyle(.tertiary)
+                Link("Privacy Policy", destination: Self.sitePage("privacy"))
+                Text(verbatim: "·").foregroundStyle(.tertiary)
+                Link("Support", destination: Self.sitePage("support"))
+            }
+            .font(.footnote)
+            .padding(.bottom, 14)
         }
         .frame(width: 440)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
