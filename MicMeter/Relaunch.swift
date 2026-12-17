@@ -45,12 +45,16 @@ enum Relaunch {
     ) {
         let pid = AppSettings.relaunchFromPID
         AppSettings.relaunchFromPID = nil
-        guard let pid, pid != ProcessInfo.processInfo.processIdentifier,
-            let previous = NSRunningApplication(processIdentifier: pid),
+        guard let pid, pid != ProcessInfo.processInfo.processIdentifier else {
+            start(false)
+            return
+        }
+        // The old instance may already be gone by now, which is still a relaunch.
+        guard let previous = NSRunningApplication(processIdentifier: pid),
             previous.bundleIdentifier == Bundle.main.bundleIdentifier,
             !previous.isTerminated
         else {
-            start(false)
+            start(true)
             return
         }
 
