@@ -6,7 +6,9 @@ struct HotKey: Equatable {
     let keyCode: UInt32
     let modifiers: NSEvent.ModifierFlags
 
-    static let defaultMute = HotKey(keyCode: UInt32(kVK_ANSI_M), modifiers: [.option, .command])
+    /// Control-Option-Command-M. Option-Command-M alone is the system shortcut that minimizes
+    /// all windows of the front app, which an exclusive global shortcut would block everywhere.
+    static let defaultMute = HotKey(keyCode: UInt32(kVK_ANSI_M), modifiers: [.control, .option, .command])
 
     private static let usedModifiers: NSEvent.ModifierFlags = [.control, .option, .shift, .command]
 
