@@ -7,7 +7,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private static let decayPerSecond: Float = 23.5
     private static let holdSeconds: CFTimeInterval = 1
 
-    private let statusItem = NSStatusBar.system.statusItem(withLength: 46)
+    /// Made by `start()`, so a relaunched instance shows no second item while the old one quits.
+    private lazy var statusItem = NSStatusBar.system.statusItem(withLength: 46)
     private let meter = MeterView()
     private let tap = LevelTap()
     private var device: InputDevice?
@@ -26,6 +27,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var logTicks = 0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        quitOnTerminationSignal()
+        Relaunch.afterPreviousInstanceQuits(
+            start: { [weak self] relaunched in
+                self?.start()
+                // A relaunch comes from the settings window, so show it again in the new language.
+                if relaunched { self?.settingsWindow.show() }
+            },
+            lateQuit: { [weak self] in self?.mute.refresh() })
+    }
+
+    private func start() {
         if let button = statusItem.button {
             meter.frame = button.bounds
             meter.autoresizingMask = [.width, .height]
@@ -51,7 +63,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         mute.onChange = { [weak self] in self?.updateStatusItem() }
         mute.refresh()
-        quitOnTerminationSignal()
         let timer = Timer(
             timeInterval: 1.0 / 30, target: self, selector: #selector(tick), userInfo: nil,
             repeats: true)
@@ -66,7 +77,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        mute.unmuteWhatAppMuted()
+        // On a relaunch the new instance takes over the muted mics, from the saved record.
+        if !Relaunch.isHandingOver { mute.unmuteWhatAppMuted() }
     }
 
     /// Quits normally on SIGTERM (such as `killall MicMeter`), and on Ctrl-C or a closed

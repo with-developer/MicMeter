@@ -9,6 +9,10 @@ enum AppSettings {
         static let muteDeviceName = "muteDeviceName"
         static let muteHotKey = "muteHotKey"
         static let mutedByAppUIDs = "mutedByAppUIDs"
+        /// The system's own key, read at launch: the languages to use, in order. In the app's
+        /// domain it overrides the system list, as the per-app language in System Settings does.
+        static let appleLanguages = "AppleLanguages"
+        static let relaunchFromPID = "relaunchFromPID"
     }
 
     /// The values the app reacts to. Comparing two copies tells whether any of them changed.
@@ -74,7 +78,25 @@ enum AppSettings {
         }
     }
 
-    private static func setOrRemove(_ value: String?, _ key: String) {
+    /// The language picked in settings, or nil to follow the system. Read from the app's own
+    /// domain only: the same key in the global domain is the system's language list.
+    /// A change shows after the next launch.
+    static var appLanguage: String? {
+        get {
+            let domain = Bundle.main.bundleIdentifier.flatMap { defaults.persistentDomain(forName: $0) }
+            return (domain?[Key.appleLanguages] as? [String])?.first
+        }
+        set { setOrRemove(newValue.map { [$0] }, Key.appleLanguages) }
+    }
+
+    /// Set by an instance that is relaunching itself, so the new instance waits for it to quit.
+    /// Not a setting: the snapshot leaves it out.
+    static var relaunchFromPID: pid_t? {
+        get { (defaults.object(forKey: Key.relaunchFromPID) as? Int).map { pid_t($0) } }
+        set { setOrRemove(newValue.map { Int($0) }, Key.relaunchFromPID) }
+    }
+
+    private static func setOrRemove(_ value: Any?, _ key: String) {
         if let value {
             defaults.set(value, forKey: key)
         } else {
