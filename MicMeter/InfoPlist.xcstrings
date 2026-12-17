@@ -1,0 +1,108 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSMicrophoneUsageDescription" : {
+      "comment" : "Privacy - Microphone Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MicMeter benötigt Zugriff auf das Mikrofon, um den Pegel des ausgewählten Eingabegeräts in der Menüleiste anzuzeigen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MicMeter needs microphone access to show the level of the selected input device in the menu bar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MicMeter necesita acceso al micrófono para mostrar el nivel del dispositivo de entrada seleccionado en la barra de menús."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MicMeter a besoin d’accéder au micro pour afficher le niveau du périphérique d’entrée sélectionné dans la barre des menus."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MicMeter memerlukan akses mikrofon untuk menampilkan level perangkat input yang dipilih di bar menu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MicMeter richiede l’accesso al microfono per mostrare il livello del dispositivo di input selezionato nella barra dei menu."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択した入力装置のレベルをメニューバーに表示するため、MicMeterはマイクへのアクセスを必要とします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 입력 장치의 음량을 상단바에 보여 주려면 마이크 접근이 필요합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MicMeter heeft toegang tot de microfoon nodig om het niveau van het geselecteerde invoerapparaat in de menubalk te tonen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MicMeter potrzebuje dostępu do mikrofonu, aby pokazywać poziom wybranego urządzenia wejściowego na pasku menu."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O MicMeter precisa de acesso ao microfone para mostrar o nível do dispositivo de entrada selecionado na barra de menus."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MicMeter нужен доступ к микрофону, чтобы показывать уровень выбранного устройства ввода в строке меню."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MicMeter’in, seçilen giriş aygıtının düzeyini menü çubuğunda göstermek için mikrofona erişmesi gerekir."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MicMeter cần quyền truy cập micrô để hiển thị mức của thiết bị đầu vào đã chọn trên thanh menu."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MicMeter 需要访问麦克风，以便在菜单栏中显示所选输入设备的音量。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MicMeter 需要取用麥克風，才能在選單列中顯示所選輸入裝置的音量。"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

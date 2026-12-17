@@ -7,7 +7,8 @@ import SwiftUI
 @MainActor
 final class LoginItem: ObservableObject {
     @Published private(set) var status = SMAppService.mainApp.status
-    @Published var errorMessage: String?
+    /// Our own line for a failed change, with the system's reason under it.
+    @Published var error: (message: String, reason: String)?
 
     /// On when registered, including while it still waits for approval in System Settings.
     var isOn: Bool { status == .enabled || status == .requiresApproval }
@@ -17,7 +18,7 @@ final class LoginItem: ObservableObject {
     }
 
     func setOn(_ on: Bool) {
-        errorMessage = nil
+        self.error = nil
         do {
             if on {
                 try SMAppService.mainApp.register()
@@ -25,7 +26,12 @@ final class LoginItem: ObservableObject {
                 try SMAppService.mainApp.unregister()
             }
         } catch {
-            errorMessage = "바꾸지 못했습니다: \(error.localizedDescription)"
+            self.error = (
+                on
+                    ? String(localized: "Couldn’t add MicMeter to Login Items.")
+                    : String(localized: "Couldn’t remove MicMeter from Login Items."),
+                error.localizedDescription
+            )
         }
         refresh()
     }
@@ -64,17 +70,23 @@ struct SettingsView: View {
 
     private var targetStatus: (text: String, isProblem: Bool)? {
         // With "same device" picked, the status names the device that follows the level.
-        let named = { (device: InputDevice) in muteDeviceUID == nil ? "\(device.name): " : "" }
+        let followsLevel = muteDeviceUID == nil
         switch mute.target {
         case .ready(let device, let muted):
-            if muted { return ("\(named(device))지금 꺼져 있습니다.", false) }
-            return muteDeviceUID == nil ? ("지금 대상: \(device.name)", false) : nil
+            if muted {
+                return (followsLevel
+                    ? String(localized: "\(device.name): Currently muted.")
+                    : String(localized: "Currently muted."), false)
+            }
+            return followsLevel ? (String(localized: "Current device: \(device.name)"), false) : nil
         case .unsupported(let device):
-            return ("\(named(device))이 장치는 음소거를 지원하지 않습니다.", true)
+            return (followsLevel
+                ? String(localized: "\(device.name): This device can’t be muted.")
+                : String(localized: "This device can’t be muted."), true)
         case .missing:
-            return ("이 장치가 연결되어 있지 않습니다. 연결되면 음소거할 수 있습니다.", true)
+            return (String(localized: "This device isn’t connected. You can mute it once it’s connected."), true)
         case .none:
-            return ("음소거할 장치를 찾지 못했습니다.", true)
+            return (String(localized: "Couldn’t find a device to mute."), true)
         }
     }
 
@@ -83,38 +95,42 @@ struct SettingsView: View {
             Form {
                 Section {
                     Toggle(
-                        "로그인 시 자동으로 열기",
+                        "Open at Login",
                         isOn: Binding(get: { loginItem.isOn }, set: { loginItem.setOn($0) }))
                     if loginItem.status == .requiresApproval {
                         LabeledContent {
-                            Button("로그인 항목 열기") { SMAppService.openSystemSettingsLoginItems() }
+                            Button("Open Login Items") { SMAppService.openSystemSettingsLoginItems() }
                         } label: {
-                            Text("시스템 설정의 로그인 항목에서 MicMeter를 허용해야 합니다.")
+                            Text("Allow MicMeter in Login Items in System Settings.")
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                         }
                     }
-                    if let message = loginItem.errorMessage {
-                        Text(message)
-                            .font(.callout)
-                            .foregroundStyle(.red)
+                    if let error = loginItem.error {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(error.message)
+                                .foregroundStyle(.red)
+                            Text(error.reason)
+                                .foregroundStyle(.secondary)
+                        }
+                        .font(.callout)
                     }
                 }
                 Section {
                     Toggle(isOn: $openBluetoothDefault) {
-                        Text("블루투스 마이크도 자동으로 열기")
-                        Text("시스템 기본 입력이 블루투스일 때도 음량을 봅니다. 에어팟 같은 블루투스 이어폰은 마이크가 열리면 통화 모드로 바뀌어 음질이 떨어질 수 있습니다.")
+                        Text("Show level for Bluetooth earbuds")
+                        Text("Shows the level even when Bluetooth earbuds such as AirPods are the default input. Turning this on switches the earbuds to call mode, which can lower music quality.")
                     }
                 }
-                Section("마이크 음소거") {
-                    Picker("음소거할 장치", selection: muteDevice) {
-                        Text("음량을 보는 장치와 같은 장치").tag(String?.none)
+                Section("Microphone Mute") {
+                    Picker("Device to mute", selection: muteDevice) {
+                        Text("Same as the level meter").tag(String?.none)
                         Divider()
                         ForEach(mute.inputs, id: \.uid) { input in
                             Text(input.name).tag(Optional(input.uid))
                         }
                         if let uid = muteDeviceUID, !mute.inputs.contains(where: { $0.uid == uid }) {
-                            Text("\(muteDeviceName ?? uid) (연결되지 않음)").tag(Optional(uid))
+                            Text("\(muteDeviceName ?? uid) (not connected)").tag(Optional(uid))
                         }
                     }
                     if let status = targetStatus {
@@ -122,11 +138,11 @@ struct SettingsView: View {
                             .font(.callout)
                             .foregroundStyle(status.isProblem ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
                     }
-                    LabeledContent("마이크 끄고 켜기 단축키") {
+                    LabeledContent("Mute/unmute shortcut") {
                         HotKeyField(mute: mute)
                     }
                     if let failed = mute.failedHotKey {
-                        Text("\(failed.displayString): 다른 앱이 이미 쓰고 있어 등록하지 못했습니다. 다른 단축키를 고르세요.")
+                        Text("\(failed.displayString) is in use by another app. Choose a different shortcut.")
                             .font(.callout)
                             .foregroundStyle(.red)
                     }
@@ -136,7 +152,7 @@ struct SettingsView: View {
             .scrollDisabled(true)
             .fixedSize(horizontal: false, vertical: true)
 
-            Text("버전 \(version)")
+            Text("Version \(version)")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .padding(.bottom, 14)
@@ -166,7 +182,7 @@ struct HotKeyField: View {
                     .foregroundStyle(mute.isRecordingHotKey ? .secondary : .primary)
             }
             if !saved.isEmpty, !mute.isRecordingHotKey {
-                Button("끄기") { saved = "" }
+                Button("Clear") { saved = "" }
             }
         }
         .onChange(of: mute.isRecordingHotKey) { recordingChanged() }
@@ -177,8 +193,8 @@ struct HotKeyField: View {
     }
 
     private var label: String {
-        if mute.isRecordingHotKey { return "키를 누르세요" }
-        return HotKey(savedValue: saved)?.displayString ?? "없음"
+        if mute.isRecordingHotKey { return String(localized: "Type shortcut") }
+        return HotKey(savedValue: saved)?.displayString ?? String(localized: "None")
     }
 
     private func recordingChanged() {
@@ -218,7 +234,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 
     func show() {
-        loginItem.errorMessage = nil
+        loginItem.error = nil
         loginItem.refresh()
         mute.refresh()
 
@@ -236,7 +252,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             rootView: SettingsView(loginItem: loginItem, mute: mute))
         hosting.sizingOptions = .preferredContentSize
         let window = NSWindow(contentViewController: hosting)
-        window.title = "MicMeter 설정"
+        window.title = String(localized: "MicMeter Settings")
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
         window.delegate = self
