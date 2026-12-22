@@ -4,6 +4,7 @@ import Foundation
 enum AppSettings {
     enum Key {
         static let inputDeviceUID = "inputDeviceUID"
+        static let inputDeviceName = "inputDeviceName"
         static let openBluetoothDefault = "openBluetoothDefault"
         static let gaugeFloorDB = "gaugeFloorDB"
         static let muteDeviceUID = "muteDeviceUID"
@@ -37,6 +38,12 @@ enum AppSettings {
     static var inputDeviceUID: String? {
         get { defaults.string(forKey: Key.inputDeviceUID) }
         set { setOrRemove(newValue, Key.inputDeviceUID) }
+    }
+
+    /// The name of inputDeviceUID, to name it while it is not connected.
+    static var inputDeviceName: String? {
+        get { defaults.string(forKey: Key.inputDeviceName) }
+        set { setOrRemove(newValue, Key.inputDeviceName) }
     }
 
     /// Whether a Bluetooth system default input is read too. Off by default, because opening

@@ -31,6 +31,8 @@ struct InputDevice: Equatable {
     /// Bluetooth (classic or LE). Opening such a mic switches headphones like AirPods
     /// to a low-quality call mode for every app, so it is never opened unasked.
     let isBluetooth: Bool
+    /// Made by software such as BlackHole, to pass on what other apps play or record.
+    let isVirtual: Bool
 
     static func all() -> [InputDevice] {
         var addr = address(kAudioHardwarePropertyDevices)
@@ -50,18 +52,40 @@ struct InputDevice: Equatable {
             var transportAddr = address(kAudioDevicePropertyTransportType)
             var transport: UInt32 = 0
             var transportSize = UInt32(MemoryLayout<UInt32>.size)
-            let isBluetooth =
-                AudioObjectGetPropertyData(id, &transportAddr, 0, nil, &transportSize, &transport) == noErr
-                && (transport == kAudioDeviceTransportTypeBluetooth
-                    || transport == kAudioDeviceTransportTypeBluetoothLE)
-            return InputDevice(id: id, uid: uid, name: name, isBluetooth: isBluetooth)
+            if AudioObjectGetPropertyData(id, &transportAddr, 0, nil, &transportSize, &transport) != noErr {
+                transport = kAudioDeviceTransportTypeUnknown
+            }
+            return InputDevice(
+                id: id, uid: uid, name: name,
+                isBluetooth: transport == kAudioDeviceTransportTypeBluetooth
+                    || transport == kAudioDeviceTransportTypeBluetoothLE,
+                isVirtual: transport == kAudioDeviceTransportTypeVirtual)
         }
     }
 
-    /// Calls handler on the main queue whenever a device is connected or removed.
-    static func onListChange(_ handler: @escaping () -> Void) {
-        var addr = address(kAudioHardwarePropertyDevices)
-        AudioObjectAddPropertyListenerBlock(systemObject, &addr, .main) { _, _ in handler() }
+    /// The device saved as `uid`. A USB mic's UID can hold the port it was plugged into, so a
+    /// mic of the same model stands in for one that is not connected, unless there are several.
+    static func find(_ uid: String, in inputs: [InputDevice]) -> InputDevice? {
+        if let exact = inputs.first(where: { $0.uid == uid }) { return exact }
+        guard let model = usbModel(uid) else { return nil }
+        let sameModel = inputs.filter { usbModel($0.uid) == model }
+        return sameModel.count == 1 ? sameModel[0] : nil
+    }
+
+    /// "AppleUSBAudioEngine:maker:product:port or serial number:interfaces" without its fourth part.
+    private static func usbModel(_ uid: String) -> [Substring]? {
+        var parts = uid.split(separator: ":", omittingEmptySubsequences: false)
+        guard parts.first == "AppleUSBAudioEngine", parts.count >= 5 else { return nil }
+        parts.remove(at: parts.count - 2)
+        return parts
+    }
+
+    // The listeners below call handler on the main queue until they are released.
+
+    /// A device was connected or removed.
+    static func onListChange(_ handler: @escaping () -> Void) -> PropertyListener? {
+        PropertyListener(
+            object: systemObject, address: address(kAudioHardwarePropertyDevices), handler: handler)
     }
 
     /// The system default input device, if there is one.
@@ -75,10 +99,19 @@ struct InputDevice: Equatable {
         return id
     }
 
-    /// Calls handler on the main queue whenever the system default input changes.
-    static func onDefaultInputChange(_ handler: @escaping () -> Void) {
-        var addr = address(kAudioHardwarePropertyDefaultInputDevice)
-        AudioObjectAddPropertyListenerBlock(systemObject, &addr, .main) { _, _ in handler() }
+    /// The system default input changed.
+    static func onDefaultInputChange(_ handler: @escaping () -> Void) -> PropertyListener? {
+        PropertyListener(
+            object: systemObject, address: address(kAudioHardwarePropertyDefaultInputDevice),
+            handler: handler)
+    }
+
+    /// The system's audio service restarted. That drops every other listener and the reading of
+    /// levels, which must be set up again.
+    static func onServiceRestart(_ handler: @escaping () -> Void) -> PropertyListener? {
+        PropertyListener(
+            object: systemObject, address: address(kAudioHardwarePropertyServiceRestarted),
+            handler: handler)
     }
 }
 
@@ -110,28 +143,26 @@ extension InputDevice {
             id, &addr, 0, nil, UInt32(MemoryLayout<UInt32>.size), &value) == noErr
     }
 
-    /// Calls handler on the main queue whenever the input mute of a device changes,
-    /// until the returned listener is released.
+    /// Calls handler on the main queue whenever the input mute of a device changes, until the
+    /// returned listener is released.
     static func onMuteChange(_ id: AudioDeviceID, _ handler: @escaping () -> Void) -> PropertyListener? {
         PropertyListener(object: id, address: muteAddress, handler: handler)
     }
 }
 
-/// A property listener that is removed when this object is released.
+/// Calls handler on the main queue when a property changes, until this object is released.
 final class PropertyListener {
-    private let object: AudioObjectID
-    private var addr: AudioObjectPropertyAddress
-    private let block: AudioObjectPropertyListenerBlock
+    private let handler: () -> Void
 
     init?(object: AudioObjectID, address: AudioObjectPropertyAddress, handler: @escaping () -> Void) {
-        self.object = object
-        self.addr = address
-        self.block = { _, _ in handler() }
-        guard AudioObjectAddPropertyListenerBlock(object, &addr, .main, block) == noErr else { return nil }
-    }
-
-    deinit {
-        AudioObjectRemovePropertyListenerBlock(object, &addr, .main, block)
+        self.handler = handler
+        var addr = address
+        // Removing the block has no effect: Swift hands CoreAudio a new copy in each call, so it
+        // does not find the one that was added. The block stays, and does nothing after release.
+        let status = AudioObjectAddPropertyListenerBlock(object, &addr, .main) { [weak self] _, _ in
+            self?.handler()
+        }
+        guard status == noErr else { return nil }
     }
 }
 
@@ -141,23 +172,27 @@ final class PropertyListener {
 final class LevelTap {
     private let lock = UnsafeMutablePointer<os_unfair_lock>.allocate(capacity: 1)
     private let peak = UnsafeMutablePointer<Float>.allocate(capacity: 1)
+    private let hasInput = UnsafeMutablePointer<Bool>.allocate(capacity: 1)
     private var running: (device: AudioDeviceID, proc: AudioDeviceIOProcID)?
 
     init() {
         lock.initialize(to: os_unfair_lock())
         peak.initialize(to: 0)
+        hasInput.initialize(to: false)
     }
 
     deinit {
         stop()
         lock.deallocate()
         peak.deallocate()
+        hasInput.deallocate()
     }
 
     func start(device: AudioDeviceID) -> Bool {
         stop()
         let lock = self.lock
         let peak = self.peak
+        let hasInput = self.hasInput
         var proc: AudioDeviceIOProcID?
         let created = AudioDeviceCreateIOProcIDWithBlock(&proc, device, nil) { _, input, _, output, _ in
             var blockPeak: Float = 0
@@ -174,6 +209,7 @@ final class LevelTap {
             }
             os_unfair_lock_lock(lock)
             peak.pointee = max(peak.pointee, blockPeak)
+            hasInput.pointee = true
             os_unfair_lock_unlock(lock)
         }
         guard created == noErr, let proc else { return false }
@@ -198,6 +234,15 @@ final class LevelTap {
         defer { os_unfair_lock_unlock(lock) }
         let value = peak.pointee
         peak.pointee = 0
+        return value
+    }
+
+    /// Whether the device sent anything, silence included, since the last call.
+    func takeHasInput() -> Bool {
+        os_unfair_lock_lock(lock)
+        defer { os_unfair_lock_unlock(lock) }
+        let value = hasInput.pointee
+        hasInput.pointee = false
         return value
     }
 }
