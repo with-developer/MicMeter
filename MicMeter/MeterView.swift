@@ -20,32 +20,60 @@ final class MeterView: NSView {
     ]
 
     /// Bar length in dBFS. At or below floorDB the bar is empty.
-    var levelDB: Float = -.infinity {
-        didSet { if levelDB != oldValue { needsDisplay = true } }
+    private(set) var levelDB: Float = -.infinity
+    /// Peak-hold tick that briefly marks the recent peak, in dBFS.
+    private(set) var holdDB: Float = -.infinity
+
+    /// The menu bars of other displays show copies of this view. AppKit makes them again each
+    /// time the view needs display, which costs far more than drawing the view itself. So only
+    /// every third frame does that, and the frames between redraw just the layer.
+    private static let framesPerCopy = 3
+    private var framesSinceCopy = 0
+    private var copiesAreOld = false
+
+    /// Shows new values. Called on every frame, changed or not, so the copies catch up.
+    func show(levelDB: Float, holdDB: Float) {
+        let changed =
+            pixel(levelDB) != pixel(self.levelDB) || pixel(holdDB) != pixel(self.holdDB)
+        self.levelDB = levelDB
+        self.holdDB = holdDB
+        if changed {
+            copiesAreOld = true
+            layer?.setNeedsDisplay()
+        }
+        framesSinceCopy += 1
+        if copiesAreOld, framesSinceCopy >= Self.framesPerCopy {
+            needsDisplay = true
+            copiesAreOld = false
+            framesSinceCopy = 0
+        }
     }
 
-    /// Peak-hold tick that briefly marks the recent peak, in dBFS.
-    var holdDB: Float = -.infinity {
-        didSet { if holdDB != oldValue { needsDisplay = true } }
+    private var track: NSRect {
+        let height: CGFloat = 10
+        return NSRect(
+            x: 3, y: ((bounds.height - height) / 2).rounded(), width: bounds.width - 6, height: height)
+    }
+
+    private func x(_ db: Float) -> CGFloat {
+        let clamped = min(max(db, floorDB), 0)
+        return track.minX + track.width * CGFloat((clamped - floorDB) / -floorDB)
+    }
+
+    /// The Retina pixel column a level reaches, or nil below the gauge.
+    private func pixel(_ db: Float) -> Int? {
+        db > floorDB ? Int((x(db) * 2).rounded()) : nil
     }
 
     // Let clicks pass through to the status bar button.
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     override func draw(_ dirtyRect: NSRect) {
-        let barHeight: CGFloat = 10
-        let track = NSRect(
-            x: 3, y: ((bounds.height - barHeight) / 2).rounded(),
-            width: bounds.width - 6, height: barHeight)
+        let track = track
         NSBezierPath(roundedRect: track, xRadius: 2, yRadius: 2).addClip()
 
         NSColor.labelColor.withAlphaComponent(0.3).setFill()
         track.fill()
-
-        func x(_ db: Float) -> CGFloat {
-            let clamped = min(max(db, floorDB), 0)
-            return track.minX + track.width * CGFloat((clamped - floorDB) / -floorDB)
-        }
 
         var zoneStart = floorDB
         for zone in Self.zones {

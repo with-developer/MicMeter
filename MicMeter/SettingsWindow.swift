@@ -123,6 +123,8 @@ final class AppLanguage: ObservableObject {
 
 /// Only reads and writes settings. The app delegate reacts to the changes in UserDefaults.
 struct SettingsView: View {
+    @ObservedObject var access: MicAccess
+    @ObservedObject var hint: SettingsHint
     @ObservedObject var loginItem: LoginItem
     @ObservedObject var mute: MuteController
     @ObservedObject var language: AppLanguage
@@ -146,7 +148,8 @@ struct SettingsView: View {
     /// Picking the not-connected entry again keeps the name saved before.
     private var muteDevice: Binding<String?> {
         Binding(
-            get: { muteDeviceUID },
+            // The same USB mic on another port has another UID.
+            get: { muteDeviceUID.map { InputDevice.find($0, in: mute.inputs)?.uid ?? $0 } },
             set: { uid in
                 if let uid {
                     if let name = mute.inputs.first(where: { $0.uid == uid })?.name {
@@ -196,6 +199,25 @@ struct SettingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             Form {
+                if hint.isShown || !access.isAllowed {
+                    Section {
+                        if hint.isShown {
+                            Label {
+                                Text("MicMeter is in the menu bar at the top of the screen.")
+                                Text("Click the gauge to mute the microphone or choose another one. If you don’t see it, the menu bar may be full: quit a few other menu bar apps.")
+                                    .font(.callout)
+                                    .foregroundStyle(.secondary)
+                            } icon: {
+                                Image(systemName: "menubar.arrow.up.rectangle")
+                            }
+                        }
+                        if !access.isAllowed {
+                            LabeledContent("Microphone access needed") {
+                                Button("Allow Microphone Access…") { MicAccess.openSystemSettings() }
+                            }
+                        }
+                    }
+                }
                 Section {
                     Toggle(
                         "Open at Login",
@@ -240,7 +262,7 @@ struct SettingsView: View {
                         ForEach(mute.inputs, id: \.uid) { input in
                             Text(input.name).tag(Optional(input.uid))
                         }
-                        if let uid = muteDeviceUID, !mute.inputs.contains(where: { $0.uid == uid }) {
+                        if let uid = muteDeviceUID, InputDevice.find(uid, in: mute.inputs) == nil {
                             Text("\(muteDeviceName ?? uid) (not connected)").tag(Optional(uid))
                         }
                     }
@@ -251,6 +273,11 @@ struct SettingsView: View {
                     }
                     LabeledContent("Mute/unmute shortcut") {
                         HotKeyField(mute: mute)
+                    }
+                    if let problem = mute.recordingProblem {
+                        Text(problem)
+                            .font(.callout)
+                            .foregroundStyle(.red)
                     }
                     if let failed = mute.failedHotKey {
                         Text("\(failed.displayString) is in use by another app. Choose a different shortcut.")
@@ -355,19 +382,29 @@ struct HotKeyField: View {
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             // In case recording ended without this view hearing of it.
             guard mute.isRecordingHotKey else { return event }
-            if event.keyCode == UInt16(kVK_Escape),
-                event.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift])
-            {
+            let key = HotKey(event: event)
+            if event.keyCode == UInt16(kVK_Escape), key.modifiers.isEmpty {
                 mute.isRecordingHotKey = false
-            } else if let key = HotKey(event: event) {
+            } else if key.isFreeForGlobalUse {
                 saved = key.savedValue
                 mute.isRecordingHotKey = false
+            } else if NSApp.mainMenu?.performKeyEquivalent(with: event) == true {
+                // ⌘W, ⌘Q and ⌘, do what they always do.
+                mute.isRecordingHotKey = false
             } else {
+                mute.recordingProblem = String(
+                    localized: "Hold at least two of ⌃ ⌥ ⇧ ⌘, including ⌃ or ⌘. For example, ⌃⌥M.")
                 NSSound.beep()
             }
             return nil
         }
     }
+}
+
+/// Where to find MicMeter, shown on top of the settings when the user may be looking for it.
+@MainActor
+final class SettingsHint: ObservableObject {
+    @Published var isShown = false
 }
 
 /// Owns the one settings window. Closing it only hides it; the app keeps running.
@@ -376,14 +413,18 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let loginItem = LoginItem()
     private let language = AppLanguage()
     private let mute: MuteController
+    private let access: MicAccess
+    private let hint = SettingsHint()
     private var window: NSWindow?
 
-    init(mute: MuteController) {
+    init(mute: MuteController, access: MicAccess) {
         self.mute = mute
+        self.access = access
         super.init()
     }
 
-    func show() {
+    func show(showsHint: Bool = false) {
+        hint.isShown = showsHint
         loginItem.error = nil
         loginItem.refresh()
         language.error = nil
@@ -401,7 +442,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     private func makeWindow() -> NSWindow {
         let hosting = NSHostingController(
-            rootView: SettingsView(loginItem: loginItem, mute: mute, language: language))
+            rootView: SettingsView(
+                access: access, hint: hint, loginItem: loginItem, mute: mute, language: language))
         hosting.sizingOptions = .preferredContentSize
         let window = NSWindow(contentViewController: hosting)
         window.title = String(localized: "MicMeter Settings")

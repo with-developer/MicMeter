@@ -17,14 +17,16 @@ struct HotKey: Equatable {
         self.modifiers = modifiers.intersection(Self.usedModifiers)
     }
 
-    /// The pressed key as a shortcut, or nil if it cannot be one: a shortcut needs ⌘, ⌥ or ⌃,
-    /// except for function keys (F1–F20), which may be used alone.
-    init?(event: NSEvent) {
-        let key = HotKey(keyCode: UInt32(event.keyCode), modifiers: event.modifierFlags)
-        guard !key.modifiers.isDisjoint(with: [.command, .option, .control])
-            || Self.functionKeys[key.keyCode] != nil
-        else { return nil }
-        self = key
+    init(event: NSEvent) {
+        self.init(keyCode: UInt32(event.keyCode), modifiers: event.modifierFlags)
+    }
+
+    /// Whether other apps can do without the key: a function key, or ⌃ or ⌘ with one more
+    /// modifier. The rest would take keys like ⌘W, ⌃C or the letters typed with ⌥ from every app.
+    var isFreeForGlobalUse: Bool {
+        if Self.functionKeys[keyCode] != nil { return true }
+        let count = [.control, .option, .shift, .command].filter(modifiers.contains).count
+        return count >= 2 && !modifiers.isDisjoint(with: [.control, .command])
     }
 
     // MARK: Saving
@@ -34,10 +36,10 @@ struct HotKey: Equatable {
 
     init?(savedValue: String) {
         let parts = savedValue.split(separator: ":")
-        guard parts.count == 2, let code = UInt32(parts[0]), let flags = UInt(parts[1]) else {
+        guard parts.count == 2, let code = UInt16(parts[0]), let flags = UInt(parts[1]) else {
             return nil
         }
-        self.init(keyCode: code, modifiers: NSEvent.ModifierFlags(rawValue: flags))
+        self.init(keyCode: UInt32(code), modifiers: NSEvent.ModifierFlags(rawValue: flags))
     }
 
     // MARK: Display

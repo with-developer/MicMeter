@@ -3,20 +3,35 @@ import AppKit
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    static let shared = AppDelegate()
+
+    /// True once the menu bar item is up and the devices were read.
+    private(set) var isStarted = false
+
     /// How fast the gauge falls, in dB per second.
     private static let decayPerSecond: Float = 23.5
     private static let holdSeconds: CFTimeInterval = 1
+    private static let framesPerSecond = 20.0
+    /// How long a device that did not open, or stopped sending, is left alone before it is
+    /// opened again. Doubles each time it does not help, up to the longest.
+    private static let firstRetrySeconds: CFTimeInterval = 5
+    private static let longestRetrySeconds: CFTimeInterval = 60
 
     /// Made by `start()`, so a relaunched instance shows no second item while the old one quits.
     private lazy var statusItem = NSStatusBar.system.statusItem(withLength: 46)
     private let meter = MeterView()
     private let tap = LevelTap()
     private var device: InputDevice?
-    private var micAllowed = false
+    private var frameTimer: Timer?
     private var lastTick = CACurrentMediaTime()
+    private var lastInputAt = CACurrentMediaTime()
+    private var retrySeconds = AppDelegate.firstRetrySeconds
     private var holdSetAt: CFTimeInterval = 0
-    private lazy var mute = MuteController { [weak self] inputs in self?.selectedDevice(in: inputs) }
-    private lazy var settingsWindow = SettingsWindowController(mute: mute)
+    private(set) lazy var mute = MuteController { [weak self] inputs in self?.selectedDevice(in: inputs) }
+    private let access = MicAccess()
+    private lazy var settingsWindow = SettingsWindowController(mute: mute, access: access)
+    private let notice = StatusNotice()
+    private var deviceListeners: [PropertyListener?] = []
     /// The settings as last seen, to tell which change a UserDefaults notification brings.
     private var settings = AppSettings.snapshot
     private var terminationSignals: [DispatchSourceSignal] = []
@@ -41,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let button = statusItem.button {
             meter.frame = button.bounds
             meter.autoresizingMask = [.width, .height]
+            meter.wantsLayer = true
             button.addSubview(meter)
         }
         meter.floorDB = Float(AppSettings.gaugeFloorDB)
@@ -49,10 +65,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.menu = menu
         NSApp.mainMenu = makeMainMenu()
 
-        InputDevice.onListChange { [weak self] in
-            MainActor.assumeIsolated { self?.devicesChanged() }
-        }
-        InputDevice.onDefaultInputChange { [weak self] in
+        watchDevices()
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
             MainActor.assumeIsolated { self?.devicesChanged() }
         }
         // Settings are only written (by the menu or the settings window); reacting to them
@@ -63,18 +79,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.async { self?.settingsChanged() }
         }
         mute.onChange = { [weak self] in self?.updateStatusItem() }
+        mute.onFailure = { [weak self] reason in
+            guard let button = self?.statusItem.button else { return }
+            self?.notice.show(reason, under: button)
+        }
         mute.refresh()
-        let timer = Timer(
-            timeInterval: 1.0 / 30, target: self, selector: #selector(tick), userInfo: nil,
+        let watch = Timer(
+            timeInterval: 2, target: self, selector: #selector(checkInput), userInfo: nil,
             repeats: true)
-        RunLoop.main.add(timer, forMode: .common)
+        watch.tolerance = 1
+        RunLoop.main.add(watch, forMode: .common)
 
-        checkPermission()
+        checkInput()
+        // Only a first launch finds the permission undecided.
         if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
-            AVCaptureDevice.requestAccess(for: .audio) { _ in
-                DispatchQueue.main.async { self.checkPermission() }
+            AVCaptureDevice.requestAccess(for: .audio) { allowed in
+                DispatchQueue.main.async {
+                    self.checkInput()
+                    // The window offers the permission again, which someone who just refused
+                    // should not be asked.
+                    if allowed { self.settingsWindow.show(showsHint: true) }
+                }
             }
         }
+        isStarted = true
+    }
+
+    /// Opening the app again while it runs, for someone who does not see the gauge.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        settingsWindow.show(showsHint: true)
+        return false
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -96,12 +130,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: - Device connection
 
-    private func checkPermission() {
+    private func watchDevices() {
+        deviceListeners = [
+            InputDevice.onListChange { [weak self] in
+                MainActor.assumeIsolated { self?.devicesChanged() }
+            },
+            InputDevice.onDefaultInputChange { [weak self] in
+                MainActor.assumeIsolated { self?.devicesChanged() }
+            },
+            InputDevice.onServiceRestart { [weak self] in
+                MainActor.assumeIsolated { self?.audioServiceRestarted() }
+            },
+        ]
+    }
+
+    private func audioServiceRestarted() {
+        watchDevices()
+        restart()
+        mute.audioServiceRestarted()
+    }
+
+    /// Catches what no notification tells: a permission given in System Settings, a device that
+    /// did not open at first, and one that stopped sending, such as after sleep.
+    @objc private func checkInput() {
         let allowed = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
-        if allowed != micAllowed || device == nil {
-            micAllowed = allowed
-            restart()
+        let now = CACurrentMediaTime()
+        if tap.takeHasInput() {
+            lastInputAt = now
+            retrySeconds = Self.firstRetrySeconds
         }
+        if allowed != access.isAllowed {
+            access.isAllowed = allowed
+            retry()
+        } else if now - lastInputAt > retrySeconds, isInputLost {
+            retrySeconds = min(retrySeconds * 2, Self.longestRetrySeconds)
+            retry()
+        }
+    }
+
+    /// Whether to open an input that sends nothing. A silent Bluetooth mic may be in use by a
+    /// phone, which opening it again could interrupt.
+    private var isInputLost: Bool {
+        if let device { !device.isBluetooth } else { wantedDevice() != nil }
     }
 
     /// The system default input, if it is a connected input device.
@@ -110,20 +180,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return inputs.first { $0.id == id }
     }
 
-    /// The device picked in the menu, otherwise the system default input.
+    /// The device picked in the menu, if it is connected.
+    private func pickedDevice(in inputs: [InputDevice]) -> InputDevice? {
+        AppSettings.inputDeviceUID.flatMap { InputDevice.find($0, in: inputs) }
+    }
+
+    /// The device picked in the menu, or the system default input while that is not connected.
     private func selectedDevice(in inputs: [InputDevice]) -> InputDevice? {
-        if let uid = AppSettings.inputDeviceUID { return inputs.first { $0.uid == uid } }
-        return defaultDevice(in: inputs)
+        pickedDevice(in: inputs) ?? defaultDevice(in: inputs)
     }
 
     /// The device to read: the selected device, except that a Bluetooth default is skipped
     /// unless allowed in settings. One picked in the menu is always read.
     private func wantedDevice() -> InputDevice? {
-        guard let device = selectedDevice(in: InputDevice.all()) else { return nil }
-        if AppSettings.inputDeviceUID == nil, device.isBluetooth, !AppSettings.openBluetoothDefault {
-            return nil
-        }
-        return device
+        guard access.isAllowed else { return nil }
+        let inputs = InputDevice.all()
+        return pickedDevice(in: inputs) ?? (skipsBluetoothDefault(in: inputs) ? nil : defaultDevice(in: inputs))
+    }
+
+    private func skipsBluetoothDefault(in inputs: [InputDevice]) -> Bool {
+        pickedDevice(in: inputs) == nil && !AppSettings.openBluetoothDefault
+            && defaultDevice(in: inputs)?.isBluetooth == true
     }
 
     private func settingsChanged() {
@@ -138,6 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func devicesChanged() {
         defer { mute.refresh() }
+        retrySeconds = Self.firstRetrySeconds
         if let device, let wanted = wantedDevice(), wanted.id == device.id, wanted.uid == device.uid {
             return
         }
@@ -148,15 +226,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func restart() {
         tap.stop()
         device = nil
-        if micAllowed, let wanted = wantedDevice(), tap.start(device: wanted.id) {
+        lastInputAt = CACurrentMediaTime()
+        if let wanted = wantedDevice(), tap.start(device: wanted.id) {
             device = wanted
         }
+        if let picked = pickedDevice(in: InputDevice.all()), AppSettings.inputDeviceName != picked.name {
+            AppSettings.inputDeviceName = picked.name
+        }
 
-        meter.levelDB = -.infinity
-        meter.holdDB = -.infinity
+        meter.show(levelDB: -.infinity, holdDB: -.infinity)
         updateStatusItem()
         if logLevels {
-            NSLog("MicMeter: micAllowed=%d device=%@", micAllowed ? 1 : 0, device?.name ?? "none")
+            NSLog(
+                "MicMeter: micAllowed=%d device=%@", access.isAllowed ? 1 : 0, device?.name ?? "none")
         }
     }
 
@@ -169,40 +251,60 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return image
     }()
 
-    /// Shows the gauge, or an icon while nothing is read or while a mic is muted: the target,
-    /// or any device MicMeter muted, so a mic left silent after the target changed is not missed.
+    /// Shows the gauge, or an icon while the mic is muted or nothing is read. The icon for
+    /// nothing read has no slash, which would look like a muted mic.
     private func updateStatusItem() {
         let muted = mute.isMuted
         meter.isHidden = device == nil || muted
+        setFrameTimer(on: !meter.isHidden || logLevels)
         statusItem.button?.image =
             muted
             ? Self.mutedImage
             : device == nil
                 ? NSImage(
-                    systemSymbolName: "mic.slash",
+                    systemSymbolName: "mic",
                     accessibilityDescription: String(localized: "Level meter off")) : nil
 
         var lines = [device.map { String(localized: "\($0.name) level") } ?? idleReason()]
         lines += mute.mutedDevices.map { String(localized: "Muted: \($0.name)") }
         statusItem.button?.toolTip = lines.joined(separator: "\n")
+        statusItem.button?.setAccessibilityLabel((["MicMeter"] + lines).joined(separator: ", "))
     }
 
     /// Why no device is being read, for the tooltip.
     private func idleReason() -> String {
-        if !micAllowed { return String(localized: "Microphone access needed") }
-        if AppSettings.inputDeviceUID == nil, !AppSettings.openBluetoothDefault,
-            defaultDevice(in: InputDevice.all())?.isBluetooth == true
-        {
+        if !access.isAllowed { return String(localized: "Microphone access needed") }
+        let inputs = InputDevice.all()
+        if skipsBluetoothDefault(in: inputs) {
             return String(
                 localized: """
                     To see the level of Bluetooth earbuds, choose them in the menu \
                     or turn on “Show level for Bluetooth earbuds” in Settings
                     """)
         }
+        if let device = selectedDevice(in: inputs) {
+            return String(localized: "Couldn’t read the level of \(device.name)")
+        }
         return String(localized: "No input device found")
     }
 
     // MARK: - Gauge updates
+
+    /// The timer runs only while the gauge shows, to save power.
+    private func setFrameTimer(on: Bool) {
+        guard on != (frameTimer != nil) else { return }
+        frameTimer?.invalidate()
+        frameTimer = nil
+        guard on else { return }
+        lastTick = CACurrentMediaTime()
+        _ = tap.takePeak()
+        meter.show(levelDB: -.infinity, holdDB: -.infinity)
+        let timer = Timer(
+            timeInterval: 1 / Self.framesPerSecond, target: self, selector: #selector(tick),
+            userInfo: nil, repeats: true)
+        RunLoop.main.add(timer, forMode: .common)
+        frameTimer = timer
+    }
 
     @objc private func tick() {
         let now = CACurrentMediaTime()
@@ -226,13 +328,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if hold < meter.floorDB { hold = -.infinity }
         }
 
-        meter.levelDB = level
-        meter.holdDB = hold
+        meter.show(levelDB: level, holdDB: hold)
 
         if logLevels {
             logPeakDB = max(logPeakDB, peakDB)
             logTicks += 1
-            if logTicks >= 30 {
+            if logTicks >= Int(Self.framesPerSecond) {
                 NSLog("MicMeter: peak %.1f dBFS", logPeakDB)
                 logPeakDB = -.infinity
                 logTicks = 0
@@ -243,29 +344,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: - Menu
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        checkPermission()
+        checkInput()
         mute.refresh()
         menu.removeAllItems()
 
         addMuteItems(to: menu)
-        if micAllowed {
+        if access.isAllowed {
             menu.addItem(.sectionHeader(title: String(localized: "Show Level For")))
             let inputs = InputDevice.all()
+            let picked = pickedDevice(in: inputs)
             let defaultName = defaultDevice(in: inputs)?.name
             let follow = NSMenuItem(
                 title: defaultName.map { String(localized: "System Default (\($0))") }
                     ?? String(localized: "System Default"),
                 action: #selector(followSystemDefault), keyEquivalent: "")
             follow.target = self
-            follow.state = AppSettings.inputDeviceUID == nil ? .on : .off
+            // A dash while the default input only stands in for the picked device.
+            follow.state = AppSettings.inputDeviceUID == nil ? .on : picked == nil ? .mixed : .off
             menu.addItem(follow)
+            if skipsBluetoothDefault(in: inputs) {
+                addNote(String(localized: "To see the level of Bluetooth earbuds, choose them below"), to: menu)
+            } else if device == nil {
+                addNote(idleReason(), to: menu)
+            }
             menu.addItem(.separator())
             for input in inputs {
                 let item = NSMenuItem(
                     title: input.name, action: #selector(selectDevice(_:)), keyEquivalent: "")
                 item.target = self
                 item.representedObject = input.uid
-                item.state = input.uid == AppSettings.inputDeviceUID ? .on : .off
+                item.state = input == picked ? .on : .off
+                menu.addItem(item)
+            }
+            if AppSettings.inputDeviceUID != nil, picked == nil, let name = AppSettings.inputDeviceName {
+                let item = NSMenuItem(
+                    title: String(localized: "\(name) (not connected)"), action: nil, keyEquivalent: "")
+                item.state = .on
                 menu.addItem(item)
             }
         } else {
@@ -285,13 +399,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             withTitle: String(localized: "Quit MicMeter"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 
+    private func addNote(_ text: String, to menu: NSMenu) {
+        let item = NSMenuItem(title: text, action: nil, keyEquivalent: "")
+        item.isEnabled = false
+        item.indentationLevel = 1
+        menu.addItem(item)
+    }
+
     private func addMuteItems(to menu: NSMenu) {
-        func note(_ text: String) {
-            let item = NSMenuItem(title: text, action: nil, keyEquivalent: "")
-            item.isEnabled = false
-            item.indentationLevel = 1
-            menu.addItem(item)
-        }
+        func note(_ text: String) { addNote(text, to: menu) }
 
         let toggle = NSMenuItem(title: String(localized: "Mute Microphone"), action: nil, keyEquivalent: "")
         if let key = AppSettings.muteHotKey, mute.failedHotKey == nil {
@@ -299,19 +415,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             toggle.keyEquivalentModifierMask = key.modifiers
         }
         menu.addItem(toggle)
-        // The item does what the shortcut does: unmute what MicMeter muted first.
-        if !mute.appMuted.isEmpty {
-            let names = mute.appMuted.map(\.name).joined(separator: ", ")
-            toggle.title = String(localized: "Unmute Microphone (\(names))")
+        // Unmuting covers every device MicMeter muted, so the title names them all.
+        let mutedNames = mute.mutedDevices.map(\.name).joined(separator: ", ")
+        if mute.isMuted {
+            toggle.title = String(localized: "Unmute Microphone (\(mutedNames))")
             toggle.action = #selector(toggleMute)
             toggle.target = self
         } else {
             switch mute.target {
-            case .ready(let device, let muted):
-                toggle.title =
-                    muted
-                    ? String(localized: "Unmute Microphone (\(device.name))")
-                    : String(localized: "Mute Microphone (\(device.name))")
+            case .ready(let device, _):
+                toggle.title = String(localized: "Mute Microphone (\(device.name))")
                 toggle.action = #selector(toggleMute)
                 toggle.target = self
             case .unsupported(let device):
@@ -322,6 +435,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 note(String(localized: "The device to mute isn’t connected"))
             case .none:
                 note(String(localized: "No device to mute"))
+            }
+            if !mutedNames.isEmpty {
+                let unmute = NSMenuItem(
+                    title: String(localized: "Unmute Microphone (\(mutedNames))"),
+                    action: #selector(unmuteAll), keyEquivalent: "")
+                unmute.target = self
+                menu.addItem(unmute)
             }
         }
         if let failed = mute.failedHotKey {
@@ -360,6 +480,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             retry()
         } else {
             AppSettings.inputDeviceUID = uid
+            AppSettings.inputDeviceName = sender.title
         }
     }
 
@@ -380,22 +501,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         mute.toggle()
     }
 
+    @objc private func unmuteAll() {
+        mute.setMuted(false)
+    }
+
     @objc private func openSettings() {
         settingsWindow.show()
     }
 
     @objc private func openMicrophoneSettings() {
-        let url = URL(
-            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!
-        NSWorkspace.shared.open(url)
+        MicAccess.openSystemSettings()
     }
 }
 
 // Top-level code runs on the main thread, but Swift 5 mode does not treat it as main-actor isolated.
 MainActor.assumeIsolated {
     let app = NSApplication.shared
-    let delegate = AppDelegate()
-    app.delegate = delegate
+    app.delegate = AppDelegate.shared
     app.setActivationPolicy(.accessory)
     app.run()
 }
