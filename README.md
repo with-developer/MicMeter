@@ -1,8 +1,13 @@
 # MicMeter
 
-A small macOS menu bar app that shows the input level of an audio device as a horizontal gauge.
+See your microphone's level in the Mac menu bar, and mute it from any app with one shortcut.
 
-It follows the system default input. Click the gauge to pick a different device. Requires macOS 14 or later.
+[Download on the Mac App Store](https://apps.apple.com/app/id6848478320) · [Website](https://with-developer.github.io/micmeter/) · [Support](https://with-developer.github.io/micmeter/support/)
+
+- A small live gauge shows the input level of the system default input, or of a device you pick from its menu.
+- One global shortcut mutes and unmutes the mic.
+- Nothing is recorded, saved or sent. The app has no network code.
+- In 16 languages. Requires macOS 14 or later.
 
 ## Build
 
