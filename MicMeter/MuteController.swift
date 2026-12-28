@@ -1,5 +1,6 @@
 import AppKit
 import CoreAudio
+import QuartzCore
 
 /// Turns the input mute of one device on and off, from the menu or a global shortcut,
 /// and follows mute changes made elsewhere (System Settings, other apps).
@@ -70,6 +71,11 @@ final class MuteController: ObservableObject {
     private var heldDevice: InputDevice?
     /// The target that the mute cannot hold, once the user is told so.
     private var liveTarget: Target?
+    /// Until then, a mute that is gone was undone by sleep and not by the user. Devices can come
+    /// back a few seconds after the Mac wakes.
+    private var sleepUndoesMuteUntil: CFTimeInterval = 0
+    private static let secondsToSettleAfterWaking: CFTimeInterval = 10
+    private var isSettlingAfterSleep: Bool { CACurrentMediaTime() < sleepUndoesMuteUntil }
     private var hasReadDevices = false
 
     init(levelDevice: @escaping (_ inputs: [InputDevice]) -> InputDevice?) {
@@ -95,11 +101,15 @@ final class MuteController: ObservableObject {
     func refresh() {
         let inputs = InputDevice.all()
         var target = resolveTarget(in: inputs)
+        var unmuted = inputs.filter {
+            mutedByApp.contains($0.uid) && InputDevice.isMuted($0.id) == false
+        }
+        if isMuteOn, isSettlingAfterSleep {
+            unmuted.removeAll { InputDevice.setMuted($0.id, true) }
+        }
         // A connected device that is not muted was unmuted elsewhere, or plugged back in
         // unmuted: if it is muted again later, that was not MicMeter.
-        mutedByApp.subtract(
-            inputs.filter { mutedByApp.contains($0.uid) && InputDevice.isMuted($0.id) == false }
-                .map(\.uid))
+        mutedByApp.subtract(unmuted.map(\.uid))
         if !hasReadDevices {
             hasReadDevices = true
             // Goes on with a mute from before a restart or a crash.
@@ -128,11 +138,12 @@ final class MuteController: ObservableObject {
         case .ready(let device, muted: true):
             heldDevice = device
         case .ready(let device, muted: false):
-            if heldDevice == device {
+            let wasHeld = heldDevice == device
+            if wasHeld, !isSettlingAfterSleep {
                 isMuteOn = false
                 heldDevice = nil
                 _ = unmute(inputs.filter { mutedByApp.contains($0.uid) })
-            } else if device.isVirtual {
+            } else if device.isVirtual, !wasHeld {
                 break
             } else if InputDevice.setMuted(device.id, true) {
                 mutedByApp.insert(device.uid)
@@ -181,7 +192,10 @@ final class MuteController: ObservableObject {
     /// unmutes the mics it left behind. Returns false, after telling the user why, if it did nothing.
     @discardableResult
     func toggle() -> Bool {
+        let wasMuted = isMuted
         refresh()
+        // The icon showed a live mic, and reading the state again just muted it as asked.
+        if !wasMuted, isMuted, isMuteOn { return true }
         let canMute = if case .ready = target { true } else { false }
         if isMuted || !appMuted.isEmpty && (isMuteOn || !canMute) {
             return setMuted(false)
@@ -261,6 +275,18 @@ final class MuteController: ObservableObject {
         listeners = [:]
         heldDevice = nil
         refresh()
+    }
+
+    func willSleep() {
+        sleepUndoesMuteUntil = .infinity
+    }
+
+    func didWake() {
+        sleepUndoesMuteUntil = CACurrentMediaTime() + Self.secondsToSettleAfterWaking
+        // Once more near the end, for a mute that was refused or that was lost without a word.
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.secondsToSettleAfterWaking - 1) {
+            [weak self] in self?.refresh()
+        }
     }
 
     /// Watches the target and the devices MicMeter muted, to follow changes made elsewhere.

@@ -66,10 +66,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.mainMenu = makeMainMenu()
 
         watchDevices()
-        NSWorkspace.shared.notificationCenter.addObserver(
+        let workspace = NSWorkspace.shared.notificationCenter
+        workspace.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.mute.willSleep() }
+        }
+        workspace.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.devicesChanged() }
+            MainActor.assumeIsolated {
+                self?.mute.didWake()
+                self?.devicesChanged()
+            }
         }
         // Settings are only written (by the menu or the settings window); reacting to them
         // happens here, whichever place wrote them.
@@ -131,6 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: - Device connection
 
     private func watchDevices() {
+        InputDevice.allowIdleSleep()
         deviceListeners = [
             InputDevice.onListChange { [weak self] in
                 MainActor.assumeIsolated { self?.devicesChanged() }
