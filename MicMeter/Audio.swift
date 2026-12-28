@@ -113,6 +113,16 @@ struct InputDevice: Equatable {
             object: systemObject, address: address(kAudioHardwarePropertyServiceRestarted),
             handler: handler)
     }
+
+    /// Lets the Mac go to sleep by itself while this app reads a mic, which by default keeps it
+    /// awake. A call or a recording in another app still does. Forgotten when the audio service
+    /// restarts.
+    static func allowIdleSleep() {
+        var addr = address(kAudioHardwarePropertySleepingIsAllowed)
+        var value: UInt32 = 1
+        AudioObjectSetPropertyData(
+            systemObject, &addr, 0, nil, UInt32(MemoryLayout<UInt32>.size), &value)
+    }
 }
 
 // MARK: - Input mute
