@@ -184,12 +184,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let device { !device.isBluetooth } else { wantedDevice() != nil }
     }
 
-    /// The system default input, if it is a connected input device.
-    private func defaultDevice(in inputs: [InputDevice]) -> InputDevice? {
-        guard let id = InputDevice.defaultInputID() else { return nil }
-        return inputs.first { $0.id == id }
-    }
-
     /// The device picked in the menu, if it is connected.
     private func pickedDevice(in inputs: [InputDevice]) -> InputDevice? {
         AppSettings.inputDeviceUID.flatMap { InputDevice.find($0, in: inputs) }
@@ -197,7 +191,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// The device picked in the menu, or the system default input while that is not connected.
     private func selectedDevice(in inputs: [InputDevice]) -> InputDevice? {
-        pickedDevice(in: inputs) ?? defaultDevice(in: inputs)
+        pickedDevice(in: inputs) ?? InputDevice.defaultInput(in: inputs)
     }
 
     /// The device to read: the selected device, except that a Bluetooth default is skipped
@@ -205,12 +199,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func wantedDevice() -> InputDevice? {
         guard access.isAllowed else { return nil }
         let inputs = InputDevice.all()
-        return pickedDevice(in: inputs) ?? (skipsBluetoothDefault(in: inputs) ? nil : defaultDevice(in: inputs))
+        return pickedDevice(in: inputs)
+            ?? (skipsBluetoothDefault(in: inputs) ? nil : InputDevice.defaultInput(in: inputs))
     }
 
     private func skipsBluetoothDefault(in inputs: [InputDevice]) -> Bool {
         pickedDevice(in: inputs) == nil && !AppSettings.openBluetoothDefault
-            && defaultDevice(in: inputs)?.isBluetooth == true
+            && InputDevice.defaultInput(in: inputs)?.isBluetooth == true
     }
 
     private func settingsChanged() {
@@ -363,7 +358,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(.sectionHeader(title: String(localized: "Show Level For")))
             let inputs = InputDevice.all()
             let picked = pickedDevice(in: inputs)
-            let defaultName = defaultDevice(in: inputs)?.name
+            let defaultName = InputDevice.defaultInput(in: inputs)?.name
             let follow = NSMenuItem(
                 title: defaultName.map { String(localized: "System Default (\($0))") }
                     ?? String(localized: "System Default"),
@@ -425,34 +420,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             toggle.keyEquivalentModifierMask = key.modifiers
         }
         menu.addItem(toggle)
-        // Unmuting covers every device MicMeter muted, so the title names them all.
-        let mutedNames = mute.mutedDevices.map(\.name).joined(separator: ", ")
-        if mute.isMuted {
-            toggle.title = String(localized: "Unmute Microphone (\(mutedNames))")
-            toggle.action = #selector(toggleMute)
+        func names(_ devices: [InputDevice]) -> String { devices.map(\.name).joined(separator: ", ") }
+
+        // The first item is for what the shortcut would do. It does what its title says even if
+        // that changes while the menu is open. Unmuting covers every device MicMeter muted, so the
+        // title names them all.
+        let muted = mute.mutedDevices
+        if mute.togglesOff {
+            toggle.title = String(localized: "Unmute Microphone (\(names(muted)))")
+            toggle.action = #selector(unmuteAll)
             toggle.target = self
         } else {
             switch mute.target {
-            case .ready(let device, _):
-                toggle.title = String(localized: "Mute Microphone (\(device.name))")
-                toggle.action = #selector(toggleMute)
+            case .ready:
+                toggle.title = String(localized: "Mute Microphone (\(names(mute.devicesToMute)))")
+                toggle.action = #selector(muteAll)
                 toggle.target = self
             case .unsupported(let device):
                 toggle.title = String(localized: "Mute Microphone (\(device.name))")
-                note(String(localized: "This device can’t be muted"))
             case .missing(let name):
                 if let name { toggle.title = String(localized: "Mute Microphone (\(name))") }
-                note(String(localized: "The device to mute isn’t connected"))
             case .none:
-                note(String(localized: "No device to mute"))
+                break
             }
-            if !mutedNames.isEmpty {
-                let unmute = NSMenuItem(
-                    title: String(localized: "Unmute Microphone (\(mutedNames))"),
-                    action: #selector(unmuteAll), keyEquivalent: "")
-                unmute.target = self
-                menu.addItem(unmute)
+        }
+        for target in mute.targets {
+            switch target {
+            case .unsupported(let device):
+                let isInTitle = !mute.togglesOff && target == mute.target
+                note(
+                    isInTitle
+                        ? String(localized: "This device can’t be muted")
+                        : String(localized: "\(device.name): This device can’t be muted."))
+            case .missing: note(String(localized: "The device to mute isn’t connected"))
+            case .none: note(String(localized: "No device to mute"))
+            case .ready: break
             }
+        }
+        if !mute.togglesOff, !muted.isEmpty {
+            let unmute = NSMenuItem(
+                title: String(localized: "Unmute Microphone (\(names(muted)))"),
+                action: #selector(unmuteAll), keyEquivalent: "")
+            unmute.target = self
+            menu.addItem(unmute)
         }
         if let failed = mute.failedHotKey {
             note(String(localized: "Shortcut \(failed.displayString) is in use by another app"))
@@ -507,8 +517,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         mute.refresh()
     }
 
-    @objc private func toggleMute() {
-        mute.toggle()
+    @objc private func muteAll() {
+        mute.setMuted(true)
     }
 
     @objc private func unmuteAll() {

@@ -174,6 +174,23 @@ struct SettingsView: View {
             set: { gaugeFloorDB = $0 })
     }
 
+    /// The device to mute, and under it the default input when that is muted too.
+    private var targetStatuses: [(text: String, isProblem: Bool)] {
+        [targetStatus, defaultInputStatus].compactMap { $0 }
+    }
+
+    private var defaultInputStatus: (text: String, isProblem: Bool)? {
+        guard mute.targets.count > 1, case .ready = mute.target else { return nil }
+        switch mute.targets[1] {
+        case .ready(let device, _):
+            return (String(localized: "Also mutes the default input: \(device.name)"), false)
+        case .unsupported(let device):
+            return (String(localized: "\(device.name): This device can’t be muted."), true)
+        case .missing, .none:
+            return nil
+        }
+    }
+
     private var targetStatus: (text: String, isProblem: Bool)? {
         // With "same device" picked, the status names the device that follows the level.
         let followsLevel = muteDeviceUID == nil
@@ -204,7 +221,7 @@ struct SettingsView: View {
                         if hint.isShown {
                             Label {
                                 Text("MicMeter is in the menu bar at the top of the screen.")
-                                Text("Click the gauge to mute the microphone or choose another one. If you don’t see it, the menu bar may be full: quit a few other menu bar apps.")
+                                Text("Click the gauge or the microphone icon to mute your microphone or choose another one. If you don’t see either, the menu bar may be full: quit a few other menu bar apps.")
                                     .font(.callout)
                                     .foregroundStyle(.secondary)
                             } icon: {
@@ -266,10 +283,15 @@ struct SettingsView: View {
                             Text("\(muteDeviceName ?? uid) (not connected)").tag(Optional(uid))
                         }
                     }
-                    if let status = targetStatus {
-                        Text(status.text)
-                            .font(.callout)
-                            .foregroundStyle(status.isProblem ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                    if !targetStatuses.isEmpty {
+                        VStack(alignment: .leading, spacing: 2) {
+                            ForEach(targetStatuses, id: \.text) { status in
+                                Text(status.text)
+                                    .foregroundStyle(
+                                        status.isProblem ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                            }
+                        }
+                        .font(.callout)
                     }
                     LabeledContent("Mute/unmute shortcut") {
                         HotKeyField(mute: mute)
