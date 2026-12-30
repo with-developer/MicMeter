@@ -2,7 +2,7 @@ import AppKit
 import CoreAudio
 import QuartzCore
 
-/// Turns the input mute of one device on and off, from the menu or a global shortcut,
+/// Turns the input mute of the mic in use on and off, from the menu or a global shortcut,
 /// and follows mute changes made elsewhere (System Settings, other apps).
 @MainActor
 final class MuteController: ObservableObject {
@@ -23,10 +23,14 @@ final class MuteController: ObservableObject {
         }
     }
 
-    @Published private(set) var target: Target = .none
+    /// What the mute covers, never empty. The first is the device picked in settings, or else the
+    /// one whose level is shown. In that case the system default input is second if it is another
+    /// device: calls use it unless told otherwise, and the user would be heard under a "muted" icon.
+    @Published private(set) var targets: [Target] = [.none]
+    var target: Target { targets[0] }
     @Published private(set) var inputs: [InputDevice] = []
-    /// Connected devices that MicMeter muted and that are still muted, the target included.
-    /// One can differ from the target: the mics muted before the target changed stay muted.
+    /// Connected devices that MicMeter muted and that are still muted, the targets included.
+    /// One can be no target: the mics muted before the targets changed stay muted.
     @Published private(set) var appMuted: [InputDevice] = []
     /// The shortcut the system refused to register, usually because another app uses it.
     @Published private(set) var failedHotKey: HotKey?
@@ -46,7 +50,7 @@ final class MuteController: ObservableObject {
     /// Called with the reason when the mic could not be muted or unmuted.
     var onFailure: ((String) -> Void)?
 
-    /// The target unless settings pick another: the device picked in the menu, otherwise the
+    /// The first target unless settings pick another: the device picked in the menu, otherwise the
     /// system default input. A Bluetooth default counts even while its level is not read, since
     /// it is the mic being talked into, and changing its mute does not open it.
     private let levelDevice: (_ inputs: [InputDevice]) -> InputDevice?
@@ -62,15 +66,24 @@ final class MuteController: ObservableObject {
     private var listeners: [AudioDeviceID: PropertyListener] = [:]
 
     /// On from muting with MicMeter until unmuting, here or elsewhere. While on, a device that
-    /// becomes the target is muted too: earbuds that connect during a call take over as the
+    /// becomes a target is muted too: earbuds that connect during a call take over as the
     /// default input, and would let the user be heard under a "muted" icon. A virtual device is
     /// left alone: it has no mic of its own, and muting it would silence what other apps record.
-    private var isMuteOn = false
-    /// The target last seen muted while the mute is on. If it is not muted any more, someone
+    private var isMuteOn = false {
+        didSet {
+            guard !isMuteOn else { return }
+            heldDevices = []
+            liveTargets = []
+            toldTargets = []
+        }
+    }
+    /// The targets last seen muted while the mute is on. If one is not muted any more, someone
     /// unmuted it elsewhere, unlike a new target, which was never muted.
-    private var heldDevice: InputDevice?
-    /// The target that the mute cannot hold, once the user is told so.
-    private var liveTarget: Target?
+    private var heldDevices: [InputDevice] = []
+    /// The targets that the mute could not hold, tried once more after a wait.
+    private var liveTargets: [Target] = []
+    /// Those of them that the user was told about.
+    private var toldTargets: [Target] = []
     /// Until then, a mute that is gone was undone by sleep and not by the user. Devices can come
     /// back a few seconds after the Mac wakes.
     private var sleepUndoesMuteUntil: CFTimeInterval = 0
@@ -82,7 +95,8 @@ final class MuteController: ObservableObject {
         self.levelDevice = levelDevice
     }
 
-    /// Every muted device to name: those MicMeter muted, and the target if it is muted.
+    /// Every device that unmuting covers: those MicMeter muted, and the first target if it is
+    /// muted. A default input that was muted elsewhere stays muted.
     var mutedDevices: [InputDevice] {
         var devices = appMuted
         if case .ready(let device, muted: true) = target, !devices.contains(device) {
@@ -91,16 +105,30 @@ final class MuteController: ObservableObject {
         return devices
     }
 
-    /// Whether the target is muted. Another muted device does not count: the icon must not say
-    /// "muted" while the mic in use is live.
+    /// Whether every target is muted. The icon must not say "muted" while a mic in use is live.
     var isMuted: Bool {
-        if case .ready(_, muted: true) = target { true } else { false }
+        targets.allSatisfy { if case .ready(_, muted: true) = $0 { true } else { false } }
+    }
+
+    /// The live devices that muting covers. Empty if the first target cannot be muted.
+    var devicesToMute: [InputDevice] {
+        guard case .ready = target else { return [] }
+        return targets.compactMap { if case .ready(let device, muted: false) = $0 { device } else { nil } }
+    }
+
+    /// Whether `toggle()` unmutes. While the mute is on, a target it could not mute does not
+    /// change that, but a virtual one does: it was left alone on purpose, so the user can still
+    /// mute it.
+    var togglesOff: Bool {
+        guard !mutedDevices.isEmpty else { return false }
+        let toMute = devicesToMute
+        return toMute.isEmpty || isMuteOn && !toMute.contains(where: \.isVirtual)
     }
 
     /// Reads the devices, settings and mute states again.
     func refresh() {
         let inputs = InputDevice.all()
-        var target = resolveTarget(in: inputs)
+        var targets = resolveTargets(in: inputs)
         var unmuted = inputs.filter {
             mutedByApp.contains($0.uid) && InputDevice.isMuted($0.id) == false
         }
@@ -113,15 +141,17 @@ final class MuteController: ObservableObject {
         if !hasReadDevices {
             hasReadDevices = true
             // Goes on with a mute from before a restart or a crash.
-            if case .ready(let device, muted: true) = target { isMuteOn = mutedByApp.contains(device.uid) }
+            if case .ready(_, muted: true) = targets[0] {
+                isMuteOn = targets.contains { $0.device.map { mutedByApp.contains($0.uid) } ?? false }
+            }
         }
-        if isMuteOn, keepTargetMuted(target, in: inputs) {
-            target = resolveTarget(in: inputs)
-            if case .ready(let device, muted: true) = target { heldDevice = device }
+        if isMuteOn, keepTargetsMuted(targets, in: inputs) {
+            targets = resolveTargets(in: inputs)
+            if isMuteOn { hold(targets) }
         }
         let appMuted = inputs.filter { mutedByApp.contains($0.uid) && InputDevice.isMuted($0.id) == true }
         if inputs != self.inputs { self.inputs = inputs }
-        if target != self.target { self.target = target }
+        if targets != self.targets { self.targets = targets }
         if appMuted != self.appMuted { self.appMuted = appMuted }
 
         updateListeners()
@@ -129,113 +159,141 @@ final class MuteController: ObservableObject {
         onChange?()
     }
 
-    /// Mutes a target that just took over, or ends the mute if the target was unmuted elsewhere.
-    /// Returns true if it muted the target, so that the state is read again.
-    private func keepTargetMuted(_ target: Target, in inputs: [InputDevice]) -> Bool {
-        if heldDevice != target.device { heldDevice = nil }
-        if liveTarget != target { liveTarget = nil }
-        switch target {
-        case .ready(let device, muted: true):
-            heldDevice = device
-        case .ready(let device, muted: false):
-            let wasHeld = heldDevice == device
-            if wasHeld, !isSettlingAfterSleep {
-                isMuteOn = false
-                heldDevice = nil
-                _ = unmute(inputs.filter { mutedByApp.contains($0.uid) })
-            } else if device.isVirtual, !wasHeld {
-                break
-            } else if InputDevice.setMuted(device.id, true) {
-                mutedByApp.insert(device.uid)
-                return true
-            } else {
+    /// Mutes the targets that just took over, or ends the mute if one was unmuted elsewhere.
+    /// Returns true if it changed a mute, so that the state is read again.
+    private func keepTargetsMuted(_ targets: [Target], in inputs: [InputDevice]) -> Bool {
+        heldDevices.removeAll { held in !targets.contains { $0.device == held } }
+        liveTargets.removeAll { !targets.contains($0) }
+        toldTargets.removeAll { !targets.contains($0) }
+        hold(targets)
+        var changed = false
+        for target in targets {
+            switch target {
+            case .ready(let device, muted: false):
+                let wasHeld = heldDevices.contains(device)
+                if wasHeld, !isSettlingAfterSleep {
+                    isMuteOn = false
+                    // The live targets too, as a mute set a moment ago can still be on its way.
+                    let live = targets.compactMap { if case .ready(let device, muted: false) = $0 { device } else { nil } }
+                    unmute(whatAppMuted(in: inputs) + live)
+                    return true
+                } else if device.isVirtual, !wasHeld {
+                    break
+                } else if InputDevice.setMuted(device.id, true) {
+                    mutedByApp.insert(device.uid)
+                    changed = true
+                } else {
+                    warnIfStillLive(target)
+                }
+            case .unsupported, .missing:
                 warnIfStillLive(target)
+            case .ready, .none:
+                break
             }
-        case .unsupported, .missing:
-            warnIfStillLive(target)
-        case .none:
-            break
         }
-        return false
+        return changed
     }
 
-    /// Tells the user that the mic that took over cannot be muted, or that the muted one is gone.
+    /// Remembers the targets that are muted.
+    private func hold(_ targets: [Target]) {
+        for case .ready(let device, muted: true) in targets where !heldDevices.contains(device) {
+            heldDevices.append(device)
+        }
+    }
+
+    /// Tells the user that a mic that took over cannot be muted, or that the muted one is gone.
     /// Waits first, because a Bluetooth mic can offer its mute a moment after it connects.
     private func warnIfStillLive(_ target: Target) {
-        guard liveTarget == nil else { return }
-        liveTarget = target
+        guard !liveTargets.contains(target) else { return }
+        liveTargets.append(target)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
             guard let self else { return }
             refresh()
-            if isMuteOn, !isMuted, self.target == target { fail() }
+            if isMuteOn, targets.contains(target), !toldTargets.contains(target) {
+                toldTargets.append(target)
+                fail(target)
+            }
         }
     }
 
-    private func resolveTarget(in inputs: [InputDevice]) -> Target {
-        let device: InputDevice
+    private func resolveTargets(in inputs: [InputDevice]) -> [Target] {
         if let uid = AppSettings.muteDeviceUID {
             guard let picked = InputDevice.find(uid, in: inputs) else {
-                return .missing(name: AppSettings.muteDeviceName)
+                return [.missing(name: AppSettings.muteDeviceName)]
             }
-            device = picked
-        } else {
-            guard let shown = levelDevice(inputs) else { return .none }
-            device = shown
+            return [state(of: picked)]
         }
+        guard let shown = levelDevice(inputs) else { return [.none] }
+        var devices = [shown]
+        if let input = InputDevice.defaultInput(in: inputs), input != shown, !input.isVirtual {
+            devices.append(input)
+        }
+        return devices.map(state)
+    }
+
+    private func state(of device: InputDevice) -> Target {
         guard let muted = InputDevice.isMuted(device.id) else { return .unsupported(device) }
         return .ready(device, muted: muted)
     }
 
     // MARK: - Muting
 
-    /// Mutes the target, or unmutes it if it is muted. If the mute could not follow the target,
-    /// unmutes the mics it left behind. Returns false, after telling the user why, if it did nothing.
+    /// Mutes the targets, or unmutes them if they are muted. If the mute could not follow a new
+    /// target, unmutes the mics it left behind. Returns false, after telling the user why, if it
+    /// did nothing.
     @discardableResult
     func toggle() -> Bool {
         let wasMuted = isMuted
         refresh()
         // The icon showed a live mic, and reading the state again just muted it as asked.
         if !wasMuted, isMuted, isMuteOn { return true }
-        let canMute = if case .ready = target { true } else { false }
-        if isMuted || !appMuted.isEmpty && (isMuteOn || !canMute) {
-            return setMuted(false)
-        }
-        isMuteOn = setMuted(true)
-        return isMuteOn
+        return setMuted(!togglesOff)
     }
 
-    /// Mutes the target, or unmutes it together with every device MicMeter muted.
+    /// Mutes the targets, or unmutes the first one together with every device MicMeter muted.
     /// Returns false, after telling the user why, if that is not possible.
     @discardableResult
     func setMuted(_ muted: Bool) -> Bool {
         refresh()
-        let done = muted ? muteTarget() : unmuteAll()
+        let done: Bool
+        var failed: Target?
+        if muted {
+            isMuteOn = muteTarget()
+            done = isMuteOn
+            // A default input that cannot be muted is told right away. The wait before the second
+            // try is for a mic that just connected.
+            failed = done ? targets.first { if case .unsupported = $0 { true } else { false } } : target
+            if isMuteOn, let failed { toldTargets.append(failed) }
+        } else {
+            failed = unmuteAll().map { .unsupported($0) }
+            done = failed == nil
+        }
         refresh()
-        if !done { fail() }
+        if let failed { fail(failed) }
         return done
     }
 
+    /// Mutes the first target. The refresh that follows mutes the other one with it.
     private func muteTarget() -> Bool {
         guard case .ready(let device, let isMuted) = target else { return false }
         if !isMuted {
             guard InputDevice.setMuted(device.id, true) else { return false }
             mutedByApp.insert(device.uid)
         }
-        isMuteOn = true
         return true
     }
 
-    private func unmuteAll() -> Bool {
+    /// Returns the device that refused, if any.
+    private func unmuteAll() -> InputDevice? {
         isMuteOn = false
-        heldDevice = nil
-        var devices = appMuted
+        var devices = whatAppMuted(in: inputs)
         if case .ready(let device, muted: true) = target, !devices.contains(device) {
             devices.append(device)
         }
         return unmute(devices)
     }
 
-    private func fail() {
+    private func fail(_ target: Target) {
         let reason =
             switch target {
             case .ready(let device, _), .unsupported(let device):
@@ -247,33 +305,37 @@ final class MuteController: ObservableObject {
         onFailure?(reason)
     }
 
-    /// Unmutes the devices and forgets that MicMeter muted them. False if one failed.
-    private func unmute(_ devices: [InputDevice]) -> Bool {
-        var unmutedAll = true
+    /// Unmutes the devices and forgets that MicMeter muted them. Returns one that refused, if any.
+    @discardableResult
+    private func unmute(_ devices: [InputDevice]) -> InputDevice? {
+        var refused: InputDevice?
         for device in devices {
             if InputDevice.setMuted(device.id, false) {
                 mutedByApp.remove(device.uid)
             } else {
-                unmutedAll = false
+                refused = device
             }
         }
-        return unmutedAll
+        return refused
+    }
+
+    /// The connected devices that MicMeter muted, one that does not read as muted yet included.
+    private func whatAppMuted(in inputs: [InputDevice]) -> [InputDevice] {
+        inputs.filter { mutedByApp.contains($0.uid) && InputDevice.isMuted($0.id) != nil }
     }
 
     /// Unmutes the devices MicMeter muted, for when the app quits. A device that is not
     /// connected stays recorded, to be shown and unmuted once it is back.
     func unmuteWhatAppMuted() {
         isMuteOn = false
-        _ = unmute(InputDevice.all().filter {
-            mutedByApp.contains($0.uid) && InputDevice.isMuted($0.id) == true
-        })
+        unmute(whatAppMuted(in: InputDevice.all()))
     }
 
     /// Watches the mutes again after the audio service restarted and forgot the listeners.
     /// A mute that the restart undid was not undone by the user.
     func audioServiceRestarted() {
         listeners = [:]
-        heldDevice = nil
+        heldDevices = []
         refresh()
     }
 
@@ -289,10 +351,10 @@ final class MuteController: ObservableObject {
         }
     }
 
-    /// Watches the target and the devices MicMeter muted, to follow changes made elsewhere.
+    /// Watches the targets and the devices MicMeter muted, to follow changes made elsewhere.
     private func updateListeners() {
         var watched = Set(inputs.filter { mutedByApp.contains($0.uid) }.map(\.id))
-        if case .ready(let device, _) = target { watched.insert(device.id) }
+        for case .ready(let device, _) in targets { watched.insert(device.id) }
 
         listeners = listeners.filter { watched.contains($0.key) }
         for id in watched where listeners[id] == nil {

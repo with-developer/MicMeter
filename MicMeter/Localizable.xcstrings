@@ -753,6 +753,100 @@
         }
       }
     },
+    "Also mutes the default input: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet auch die Standardeingabe stumm: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También silencia la entrada por omisión: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coupe aussi l’entrée par défaut : %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juga membisukan input default: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MicMeter disattiva anche l’input predefinito: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デフォルトの入力装置も消音します：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기본 입력 장치(%@)도 함께 꺼져요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dempt ook de standaardinvoer: %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wycisza też domyślne wejście: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Também silencia a entrada padrão: %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Также выключается звук входа по умолчанию: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan giriş de sessize alınır: %@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đồng thời tắt tiếng đầu vào mặc định: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同时将默认输入设备静音：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同時將預設輸入裝置靜音：%@"
+          }
+        }
+      }
+    },
     "Clear" : {
       "localizations" : {
         "de" : {
@@ -847,96 +941,96 @@
         }
       }
     },
-    "Click the gauge to mute the microphone or choose another one. If you don’t see it, the menu bar may be full: quit a few other menu bar apps." : {
+    "Click the gauge or the microphone icon to mute your microphone or choose another one. If you don’t see either, the menu bar may be full: quit a few other menu bar apps." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Klicke auf die Pegelanzeige, um das Mikrofon stummzuschalten oder ein anderes auszuwählen. Falls du sie nicht siehst, ist die Menüleiste möglicherweise voll: Beende einige andere Apps in der Menüleiste."
+            "value" : "Klicke auf die Pegelanzeige oder das Mikrofonsymbol, um das Mikrofon stummzuschalten oder ein anderes auszuwählen. Falls du keines von beiden siehst, ist die Menüleiste möglicherweise voll: Beende einige andere Apps in der Menüleiste."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Haz clic en el medidor para silenciar el micrófono o elegir otro. Si no lo ves, puede que la barra de menús esté llena: cierra algunas de las otras apps que aparecen en ella."
+            "value" : "Haz clic en el medidor o en el icono del micrófono para silenciar el micrófono o elegir otro. Si no ves ninguno de los dos, puede que la barra de menús esté llena: cierra algunas de las otras apps que aparecen en ella."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cliquez sur l’indicateur pour couper le micro ou en choisir un autre. S’il n’apparaît pas, la barre des menus est peut-être pleine : quittez quelques autres apps qui s’y affichent."
+            "value" : "Cliquez sur l’indicateur ou l’icône de micro pour couper le micro ou en choisir un autre. Si vous ne voyez ni l’un ni l’autre, la barre des menus est peut-être pleine : quittez quelques autres apps qui s’y affichent."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Klik pengukur level untuk membisukan mikrofon atau memilih mikrofon lain. Jika tidak terlihat, bar menu mungkin penuh: keluar dari beberapa app lain yang ada di bar menu."
+            "value" : "Klik pengukur level atau ikon mikrofon untuk membisukan mikrofon atau memilih mikrofon lain. Jika keduanya tidak terlihat, bar menu mungkin penuh: keluar dari beberapa app lain yang ada di bar menu."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fai clic sull’indicatore per disattivare il microfono o sceglierne un altro. Se non lo vedi, la barra dei menu potrebbe essere piena: chiudi alcune delle altre app presenti nella barra."
+            "value" : "Fai clic sull’indicatore o sull’icona del microfono per disattivare il microfono o sceglierne un altro. Se non vedi nessuno dei due, la barra dei menu potrebbe essere piena: chiudi alcune delle altre app presenti nella barra."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "レベルメーターをクリックすると、マイクを消音したり、別のマイクを選択したりできます。見当たらない場合は、メニューバーがいっぱいになっている可能性があります。メニューバーに表示されるほかのアプリをいくつか終了してください。"
+            "value" : "レベルメーターまたはマイクのアイコンをクリックすると、マイクを消音したり、別のマイクを選択したりできます。どちらも見当たらない場合は、メニューバーがいっぱいになっている可能性があります。メニューバーに表示されるほかのアプリをいくつか終了してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "게이지를 클릭하면 마이크를 끄거나 다른 마이크를 고를 수 있어요. 안 보이면 메뉴 막대가 꽉 찬 것일 수 있으니, 메뉴 막대에 아이콘이 있는 다른 앱을 몇 개 종료해 보세요."
+            "value" : "게이지나 마이크 아이콘을 클릭하면 마이크를 끄거나 다른 마이크를 고를 수 있어요. 둘 다 안 보이면 메뉴 막대가 꽉 찬 것일 수 있으니, 메뉴 막대에 아이콘이 있는 다른 앱을 몇 개 종료해 보세요."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Klik op de niveaumeter om de microfoon te dempen of een andere te kiezen. Zie je de meter niet, dan is de menubalk misschien vol: stop een paar andere apps die in de menubalk staan."
+            "value" : "Klik op de niveaumeter of het microfoonsymbool om de microfoon te dempen of een andere te kiezen. Zie je geen van beide, dan is de menubalk misschien vol: stop een paar andere apps die in de menubalk staan."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kliknij we wskaźnik, aby wyciszyć mikrofon lub wybrać inny. Jeśli go nie widać, pasek menu może być pełny: zakończ kilka innych aplikacji widocznych na pasku menu."
+            "value" : "Kliknij we wskaźnik lub w ikonę mikrofonu, aby wyciszyć mikrofon lub wybrać inny. Jeśli nie widać ani wskaźnika, ani ikony, pasek menu może być pełny: zakończ kilka innych aplikacji widocznych na pasku menu."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Clique no medidor para silenciar o microfone ou escolher outro. Se ele não aparecer, a barra de menus pode estar cheia: encerre alguns dos outros apps que aparecem nela."
+            "value" : "Clique no medidor ou no ícone de microfone para silenciar o microfone ou escolher outro. Se nenhum dos dois aparecer, a barra de menus pode estar cheia: encerre alguns dos outros apps que aparecem nela."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Нажмите индикатор, чтобы выключить микрофон или выбрать другой. Если индикатора не видно, возможно, в строке меню не хватает места: завершите несколько других приложений, значки которых в ней отображаются."
+            "value" : "Нажмите индикатор или значок микрофона, чтобы выключить микрофон или выбрать другой. Если ни того ни другого не видно, возможно, в строке меню не хватает места: завершите несколько других приложений, значки которых в ней отображаются."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mikrofonu sessize almak veya başka bir mikrofon seçmek için göstergeyi tıklayın. Göstergeyi görmüyorsanız menü çubuğu dolmuş olabilir: Menü çubuğunda yer alan birkaç uygulamadan çıkın."
+            "value" : "Mikrofonu sessize almak veya başka bir mikrofon seçmek için göstergeyi veya mikrofon simgesini tıklayın. İkisini de görmüyorsanız menü çubuğu dolmuş olabilir: Menü çubuğunda yer alan birkaç uygulamadan çıkın."
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bấm vào thanh đo mức để tắt tiếng micrô hoặc chọn micrô khác. Nếu không thấy, có thể thanh menu đã đầy: hãy thoát một vài ứng dụng khác trên thanh menu."
+            "value" : "Bấm vào thanh đo mức hoặc biểu tượng micrô để tắt tiếng micrô hoặc chọn micrô khác. Nếu cả hai đều không hiển thị, có thể thanh menu đã đầy: hãy thoát một vài ứng dụng khác trên thanh menu."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点按音量条可将麦克风静音或选择其他麦克风。如果看不到音量条，可能是菜单栏已满，请退出几个在菜单栏中显示图标的 App。"
+            "value" : "点按音量条或麦克风图标可将麦克风静音或选择其他麦克风。如果两者都看不到，可能是菜单栏已满，请退出几个在菜单栏中显示图标的 App。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按一下音量條可將麥克風靜音或選擇其他麥克風。如果沒看到音量條，可能是選單列已滿，請結束幾個在選單列顯示圖像的 App。"
+            "value" : "按一下音量條或麥克風圖像可將麥克風靜音或選擇其他麥克風。如果兩者都沒看到，可能是選單列已滿，請結束幾個在選單列顯示圖像的 App。"
           }
         }
       }

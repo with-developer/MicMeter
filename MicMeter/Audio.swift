@@ -12,6 +12,14 @@ private func address(
         mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
 }
 
+private func transportType(_ device: AudioDeviceID) -> UInt32 {
+    var addr = address(kAudioDevicePropertyTransportType)
+    var transport: UInt32 = 0
+    var size = UInt32(MemoryLayout<UInt32>.size)
+    let status = AudioObjectGetPropertyData(device, &addr, 0, nil, &size, &transport)
+    return status == noErr ? transport : kAudioDeviceTransportTypeUnknown
+}
+
 private func stringProperty(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector) -> String? {
     var addr = address(selector)
     var value: Unmanaged<CFString>?
@@ -49,12 +57,7 @@ struct InputDevice: Equatable {
                 let uid = stringProperty(id, kAudioDevicePropertyDeviceUID),
                 let name = stringProperty(id, kAudioObjectPropertyName)
             else { return nil }
-            var transportAddr = address(kAudioDevicePropertyTransportType)
-            var transport: UInt32 = 0
-            var transportSize = UInt32(MemoryLayout<UInt32>.size)
-            if AudioObjectGetPropertyData(id, &transportAddr, 0, nil, &transportSize, &transport) != noErr {
-                transport = kAudioDeviceTransportTypeUnknown
-            }
+            let transport = transportType(id)
             return InputDevice(
                 id: id, uid: uid, name: name,
                 isBluetooth: transport == kAudioDeviceTransportTypeBluetooth
@@ -88,15 +91,13 @@ struct InputDevice: Equatable {
             object: systemObject, address: address(kAudioHardwarePropertyDevices), handler: handler)
     }
 
-    /// The system default input device, if there is one.
-    static func defaultInputID() -> AudioDeviceID? {
+    /// The system default input, if it is one of the connected input devices.
+    static func defaultInput(in inputs: [InputDevice]) -> InputDevice? {
         var addr = address(kAudioHardwarePropertyDefaultInputDevice)
         var id = AudioDeviceID(kAudioObjectUnknown)
         var size = UInt32(MemoryLayout<AudioDeviceID>.size)
-        guard AudioObjectGetPropertyData(systemObject, &addr, 0, nil, &size, &id) == noErr,
-            id != kAudioObjectUnknown
-        else { return nil }
-        return id
+        guard AudioObjectGetPropertyData(systemObject, &addr, 0, nil, &size, &id) == noErr else { return nil }
+        return inputs.first { $0.id == id }
     }
 
     /// The system default input changed.
@@ -178,6 +179,72 @@ final class PropertyListener {
 
 // MARK: - Level reading
 
+/// The two input channels to measure, counted from 0, or nil to measure all of them.
+///
+/// Audio interfaces can add inputs that carry what the Mac plays (loopback) after those of their
+/// mics, which would move the gauge while nobody speaks. So of three or more inputs only the pair
+/// that macOS uses for stereo is measured, normally the first two. All channels count in a virtual
+/// device, which carries nothing but sound from apps, and in an aggregate, which joins the inputs
+/// of several devices.
+func measuredChannels(of device: AudioDeviceID) -> (Int, Int)? {
+    switch transportType(device) {
+    case kAudioDeviceTransportTypeVirtual, kAudioDeviceTransportTypeAggregate,
+        kAudioDeviceTransportTypeAutoAggregate:
+        return nil
+    default: break
+    }
+    var streams = address(kAudioDevicePropertyStreamConfiguration, kAudioObjectPropertyScopeInput)
+    var size: UInt32 = 0
+    guard AudioObjectGetPropertyDataSize(device, &streams, 0, nil, &size) == noErr, size > 0 else { return nil }
+    let list = UnsafeMutableRawPointer.allocate(
+        byteCount: Int(size), alignment: MemoryLayout<AudioBufferList>.alignment)
+    defer { list.deallocate() }
+    guard AudioObjectGetPropertyData(device, &streams, 0, nil, &size, list) == noErr else { return nil }
+    let buffers = UnsafeMutableAudioBufferListPointer(list.assumingMemoryBound(to: AudioBufferList.self))
+    let channelCount = buffers.reduce(0) { $0 + Int($1.mNumberChannels) }
+
+    var stereo = address(kAudioDevicePropertyPreferredChannelsForStereo, kAudioObjectPropertyScopeInput)
+    var numbers: [UInt32] = [0, 0]
+    size = UInt32(MemoryLayout<UInt32>.size * numbers.count)
+    let status = AudioObjectGetPropertyData(device, &stereo, 0, nil, &size, &numbers)
+    return measuredChannels(channelCount: channelCount, stereoPair: status == noErr ? numbers.map(Int.init) : [])
+}
+
+/// `stereoPair` holds what macOS answers, counted from 1. An answer that makes no sense stands for
+/// the first two inputs.
+func measuredChannels(channelCount: Int, stereoPair: [Int]) -> (Int, Int)? {
+    guard channelCount > 2 else { return nil }
+    guard stereoPair.count == 2, stereoPair[0] != stereoPair[1],
+        stereoPair.allSatisfy({ (1...channelCount).contains($0) })
+    else { return (0, 1) }
+    return (stereoPair[0] - 1, stereoPair[1] - 1)
+}
+
+/// The largest sample magnitude in the given channels, or in all of them for nil.
+/// Runs on the audio thread, so it must not allocate.
+func peakMagnitude(in buffers: UnsafeMutableAudioBufferListPointer, channels: (Int, Int)?) -> Float {
+    var peak: Float = 0
+    var firstChannel = 0
+    for buffer in buffers {
+        // A buffer holds one or more channels, their samples taking turns.
+        let width = max(1, Int(buffer.mNumberChannels))
+        let count = Int(buffer.mDataByteSize) / MemoryLayout<Float>.size
+        if count > 0, let data = buffer.mData?.assumingMemoryBound(to: Float.self) {
+            let stride = channels == nil ? 1 : width
+            for offset in 0..<stride {
+                if let channels, firstChannel + offset != channels.0, firstChannel + offset != channels.1 {
+                    continue
+                }
+                var channelPeak: Float = 0
+                vDSP_maxmgv(data + offset, stride, &channelPeak, vDSP_Length(count / stride))
+                peak = max(peak, channelPeak)
+            }
+        }
+        firstChannel += width
+    }
+    return peak
+}
+
 /// Continuously reads one input device and reports the largest sample magnitude.
 final class LevelTap {
     private let lock = UnsafeMutablePointer<os_unfair_lock>.allocate(capacity: 1)
@@ -203,16 +270,12 @@ final class LevelTap {
         let lock = self.lock
         let peak = self.peak
         let hasInput = self.hasInput
+        let channels = measuredChannels(of: device)
         var proc: AudioDeviceIOProcID?
         let created = AudioDeviceCreateIOProcIDWithBlock(&proc, device, nil) { _, input, _, output, _ in
-            var blockPeak: Float = 0
-            for buffer in UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input)) {
-                let count = Int(buffer.mDataByteSize) / MemoryLayout<Float>.size
-                guard count > 0, let data = buffer.mData else { continue }
-                var bufferPeak: Float = 0
-                vDSP_maxmgv(data.assumingMemoryBound(to: Float.self), 1, &bufferPeak, vDSP_Length(count))
-                blockPeak = max(blockPeak, bufferPeak)
-            }
+            let blockPeak = peakMagnitude(
+                in: UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input)),
+                channels: channels)
             // Devices that also have outputs (such as BlackHole) only get silence.
             for buffer in UnsafeMutableAudioBufferListPointer(output) {
                 if let data = buffer.mData { memset(data, 0, Int(buffer.mDataByteSize)) }
